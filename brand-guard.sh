@@ -46,6 +46,9 @@ GH=$(printf '%s\n' "$RS" | grep -vE '/i18n(\.rs|/)|^crates/mcp/' | tr '\n' '\0' 
 # ArtCraft's logo files.
 LOGOS=$(git ls-files | grep -iE '(^|/)artcraft-(logo|mark)[^/]*\.(svg|png)$')
 [ -z "$LOGOS" ] || bad "ArtCraft logo files: $LOGOS"
+# The ArtCraft mark drawn from an outline in code (DesignKoja's About did that until 0.9.4).
+OUTLINE=$(git grep -lF 'M104.28,49.49' 2>/dev/null)
+[ -z "$OUTLINE" ] || bad "ArtCraft mark outline in: $OUTLINE"
 
 # The Kojalytics license check (apps only, not the launcher).
 if [ "$ID" != craft-launcher ]; then
