@@ -42,9 +42,11 @@ if __name__ == "__main__":
     both.paste(bottom, (0, top.height))
     both.save(OUT / "Koja-Logos-Vorschau.png")
     # small sizes, as in Finder lists and the menu bar
-    small = Image.new("RGB", (13 * 44 + 8, 52), "white")
+    small = Image.new("RGB", (len(m.ICONS) * 44 + 8, 80), "white")
     for i, a in enumerate(m.ICONS):
         ic = render(a, 64).resize((32, 32), Image.LANCZOS)
         small.paste(ic, (8 + i * 44, 10), ic)
+        tiny = render(a, 64).resize((16, 16), Image.LANCZOS)
+        small.paste(tiny, (16 + i * 44, 54), tiny)
     small.save(OUT / "klein-32px.png")
     print("ok")
