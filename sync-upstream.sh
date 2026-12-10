@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Brings one Koja app up to the newest ArtCraft release and rebrands it again:
 #
-#   brand/sync-upstream.sh wordcraft WordKoja          (in Kojalytics-Apps, or CI with BRAND/APPS set)
+#   brand/sync-upstream.sh wordcraft "Koja Write"      (in Kojalytics-Apps, or CI with BRAND/APPS set)
 #
 # 1. finds the newest release tag of storytold/<id> (or the source apps.sh names); stops (exit 0)
 #    when we already have it
@@ -13,6 +13,8 @@
 set -euo pipefail
 ID="${1:?usage: sync-upstream.sh <app-id> <KojaName>}"
 NEW="${2:?usage: sync-upstream.sh <app-id> <KojaName>}"
+# Named as on kojalytics.com ("Koja Write"): the rename and the guard use the website's names.
+case "$NEW" in "Koja "*) export KOJA_NAMES=1 ;; esac
 BRAND="${BRAND:-$(cd "$(dirname "$0")" && pwd)}"
 source "$BRAND/apps.sh"
 OLD="$(original_name "$ID")"
@@ -60,12 +62,15 @@ if [ -n "${KOJA_DRY:-}" ]; then echo "DRY: $NEW ${LATEST#v} merged, rebranded, g
 
 # Tests: a failure blocks only when ArtCraft's own release passes that test (their bugs aren't ours).
 failed() { grep -E '^[^ ]+ --- FAILED$' "$1" | sed 's/ --- FAILED$//' | sort -u; }
-if ! cargo test --release --workspace --no-fail-fast -q >"$APPS/$ID-tests.log" 2>&1; then
+# Koja Mail ships without a Microsoft sign-in until Kojalytics has its own app id; its sign-in tests
+# need one, so the tests (only) get a placeholder.
+TEST_MS_ID=00000000-0000-0000-0000-000000000000
+if ! MAILCRAFT_MS_CLIENT_ID=$TEST_MS_ID cargo test --release --workspace --no-fail-fast -q >"$APPS/$ID-tests.log" 2>&1; then
   OURS_FAILED=$(failed "$APPS/$ID-tests.log")
   UP="$APPS/.$ID-upstream"
   git worktree add -q --detach "$UP" "$LATEST"
   for pkg in $(grep -oE 'to rerun pass `-p [^ ]+ [^`]*`' "$APPS/$ID-tests.log" | sed -E 's/.*`(.*)`/\1/' | tr ' ' '#' | sort -u); do
-    (cd "$UP" && CARGO_TARGET_DIR="$APPS/$ID/target" cargo test --release -q ${pkg//#/ } --no-fail-fast) >>"$APPS/$ID-upstream-tests.log" 2>&1 || true
+    (cd "$UP" && CARGO_TARGET_DIR="$APPS/$ID/target" MAILCRAFT_MS_CLIENT_ID=$TEST_MS_ID cargo test --release -q ${pkg//#/ } --no-fail-fast) >>"$APPS/$ID-upstream-tests.log" 2>&1 || true
   done
   git worktree remove --force "$UP"
   NEW_FAILED=$(comm -23 <(printf '%s\n' "$OURS_FAILED") <(failed "$APPS/$ID-upstream-tests.log"))

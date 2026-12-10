@@ -15,10 +15,10 @@ perl -ni -e 'print unless /tl!\("The UCS Labs name and logo are trademarks of UC
 perl -pi -e 's{^(pub\(crate\) const CONTRIBUTORS_LINK: &str = )"[^"]*";}{$1"https://www.kojalytics.com/koja-apps";}' crates/ui-egui/src/backstage.rs
 
 # The bundle id is com.kojalytics.mailcraft everywhere: file names too (the icons the code includes).
-git ls-files | grep 'io\.github\.billsecond\.mailcraft' | while IFS= read -r f; do
+{ git ls-files | grep 'io\.github\.billsecond\.mailcraft' || true; } | while IFS= read -r f; do
   git mv -f "$f" "${f//io.github.billsecond.mailcraft/com.kojalytics.mailcraft}"
 done
-git grep -lI 'io\.github\.billsecond\.mailcraft' | tr '\n' '\0' | xargs -0 -r perl -pi -e 's/\bio\.github\.billsecond\.mailcraft\b/com.kojalytics.mailcraft/g'
+{ git grep -lI 'io\.github\.billsecond\.mailcraft' || true; } | tr '\n' '\0' | xargs -0 -r perl -pi -e 's/\bio\.github\.billsecond\.mailcraft\b/com.kojalytics.mailcraft/g'
 
 # GitHub: only Kojalytics' workflows run here, and nothing asks UCS Labs' maintainers, sponsors or
 # testers (their CODEOWNERS, funding link, issue forms, Dependabot).
@@ -74,7 +74,37 @@ fi
 
 # The Android app isn't shipped, but its texts are in the same catalogues: rename them alike.
 BRAND="${BRAND:-$(cd "$(dirname "$0")/.." && pwd)}"
-git ls-files 'apps/mailcraft-android/*.kt' | tr '\n' '\0' | xargs -0 grep -l --null 'MailCraft' | KOJA_CODE=1 xargs -0 -r perl -pi "$BRAND/visible_rename.pl"
+git ls-files 'apps/mailcraft-android/*.kt' | tr '\n' '\0' | { xargs -0 grep -l --null 'MailCraft' || true; } | KOJA_CODE=1 xargs -0 -r perl -pi "$BRAND/visible_rename.pl"
+
+# Attachment previews use Koja PDF's and Koja Photo's helpers, found by folder: Program Files\PdfKoja
+# and PdfKoja.app keep the one-word names (visible_rename.pl), written in two parts so the rename
+# leaves them be.
+perl -pi -e 's{(executable\("MAILCRAFT_(PDF|PHOTO)CRAFT_CLI", )"[^"]*"}{$1 . ($2 eq "PDF" ? q{concat!("Pdf", "Koja")} : q{concat!("Photo", "Koja")})}e' apps/mailcraft/src/attachment_render.rs
+
+# MailCraft's tests check the texts, folders and names the code uses: they get the code's rename
+# (string literals only; mail headers and file formats keep their names in both). Only where the code
+# is renamed (crates, apps); the spelling tests use the name as a word, not as text on screen.
+git ls-files 'crates/*.rs' 'apps/*.rs' | grep -E '/tests/|tests\.rs$|_tests\.rs$' | grep -v '^crates/spell/' | tr '\n' '\0' \
+  | { xargs -0 grep -lE --null 'MailCraft|ArtCraft|(Pdf|Photo)Craft|mailcraft\.work|billsecond|UCSLabs|UCS-Care-Group' || true; } \
+  | KOJA_CODE=1 xargs -0 -r perl -pi "$BRAND/visible_rename.pl"
+# The MSI installs into Program Files\Koja Mail (any case).
+perl -pi -e 's{c:\\program files\\mailcraft\\}{c:\\program files\\koja mail\\}g' apps/mailcraft/src/install_tests.rs
+# About › Contributors links to kojalytics.com (above).
+perl -pi -e 's{"github\.com/(?:UCS-Care-Group|UCSLabs|Kojalytics)/mailcraft/graphs/contributors"}{"www.kojalytics.com/koja-apps"}' crates/ui-egui/src/tests.rs
+# Tests of what Koja Mail doesn't have don't run: the Report a Problem button (removed above), the
+# app's own update check on GitHub (the Kojalytics Launcher updates it) and UCS Labs' workflows
+# (Kojalytics' are others).
+ignore() { # <file> <reason> [<a test's body contains this regex>]: #[ignore] those tests
+  F="$1" R="$2" B="${3:-}" perl -0pi -e '
+    my ($r, $b) = ($ENV{R}, $ENV{B});
+    s{^([ \t]*)#\[test\]\n(\1fn \w+\(\)[^\n]*\{\n(?:(?!^\1\}\n).)*?^\1\}\n)}{
+      my ($in, $fn) = ($1, $2);
+      ($b eq "" || $fn =~ /$b/) ? "$in#[test]\n$in#[ignore = \"$r\"]\n$fn" : "$in#[test]\n$fn"
+    }gmse' "$1"
+}
+ignore crates/ui-egui/src/report_problem/tests.rs "Koja Mail has no Report a Problem button" 'get_by_label\("Report a Problem"\)|open_window\('
+ignore crates/net/src/update.rs "Koja Mail is updated by the Kojalytics Launcher, not from GitHub"
+perl -0pi -e 's{(#\[test\]\n)(fn (?:the_repositorys_workflows_pass|only_ci_on_main_gives_ci_ok)\(\))}{$1#[ignore = "Kojalytics\x27 workflows are not UCS Labs\x27"]\n$2}g' xtask/src/workflows_tests.rs
 
 # The translation catalogues follow the code (texts gone, the publisher line new), in German too.
 perl -pi -e 's{Project-Id-Version: MailCraft}{Project-Id-Version: Koja Mail}' xtask/src/i18n.rs

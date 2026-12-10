@@ -1,12 +1,31 @@
 # Rebrands customer-visible text from ArtCraft's Craft apps to Kojalytics' Koja apps.
 #   perl -pi visible_rename.pl FILES        whole lines (installer files, translation catalogs)
-#   KOJA_CODE=1 perl -pi visible_rename.pl  only inside "…" string literals (Rust code)
+#   KOJA_CODE=1 perl -pi visible_rename.pl  only inside string literals (Rust and Kotlin code)
 # The original copyright lines stay as the license requires.
+#
+# KOJA_NAMES=1 (rebrand.sh sets it for an app named as on kojalytics.com, "Koja Write"): the apps get
+# the website's names and code is read a whole file at a time. Without it the earlier rules stay
+# (WordCraft → WordKoja, code line by line), so an app not switched over yet syncs as before.
 use strict;
 use warnings;
 
+my $NAMES = $ENV{KOJA_NAMES};
+# A text can span lines ("…\<newline>…", r#"…"#).
+BEGIN { undef $/ if $ENV{KOJA_CODE} && $ENV{KOJA_NAMES} }
+
+# The apps' names as kojalytics.com has them, by the word before "Craft" (WordCraft, once WordKoja).
+my %KOJA = (
+    Photo => 'Koja Photo', Vector => 'Koja Vector', Film => 'Koja Video', Light => 'Koja RAW',
+    Pdf => 'Koja PDF', Effect => 'Koja Motion', Design => 'Koja Layout', Word => 'Koja Write',
+    Deck => 'Koja Present', Grid => 'Koja Tables', CAD => 'Koja CAD', Sound => 'Koja Audio',
+    Fig => 'Koja Interface',
+);
+my %ORIGINAL = map { (substr($KOJA{$_}, 5) => "${_}Craft") } keys %KOJA;
+my $APPS = join '|', sort keys %KOJA;
+
+# rb(text, is the argument of .join(…)): the rename of one text.
 sub rb {
-    my $s = shift;
+    my ($s, $join) = @_;
     $s =~ s/ai\.storyteller\./com.kojalytics./g;
     $s =~ s/\bai\.storyteller\b/com.kojalytics/g;
     $s =~ s/getartcraft\.com/kojalytics.com/g;
@@ -15,26 +34,71 @@ sub rb {
     # "the ArtCraft team" is the attribution the license requires: it keeps its name.
     $s =~ s/ArtCraft(?! [Tt]eam)/Kojalytics/g;
     $s =~ s/Craft App Suite/Koja App Suite/g;
-    $s =~ s/\b(Photo|Vector|Film|Light|Pdf|Effect|Design|Word|Deck|Grid|CAD|Sound|Fig)Craft(?=\b|[a-zäöüõ])/$1Koja/g;
-    # The license requires naming the original: "Based on WordCraft by the ArtCraft team".
-    $s =~ s/Based on (\w+)Koja by the (?:Kojalytics|ArtCraft) team/Based on $1Craft by the ArtCraft team/g;
+    if ($NAMES) {
+        # Folders and files keep the one-word name the apps shipped with, or customers lose what is
+        # in them and other apps stop finding them: settings, recovery files and dictionaries
+        # (…/WordKoja, .join("WordKoja")), Program Files\WordKoja, WordKoja.app and its executable,
+        # ProgIDs (PdfKoja.Document, no space allowed).
+        return "\"$1Koja\"" if $join && $s =~ /^"($APPS)(?:Craft|Koja)"$/;
+        $s =~ s{(?<=[/\\])($APPS)(?:Craft|Koja)\b}{\x01$1\x01}g;
+        $s =~ s{\b($APPS)(?:Craft|Koja)(?=[/\\]|\.(?:app|exe|icns|AppDir)\b|\.[A-Z])}{\x01$1\x01}g;
+        # The names as on kojalytics.com: WordCraft (and WordKoja, its earlier Koja name) is Koja Write.
+        # A word ending straight after the name (Hungarian WordCraftban) gets a hyphen: Koja Write-ban.
+        $s =~ s/\b($APPS)(?:Craft|Koja)(?=[a-zäöüõ])/$KOJA{$1}-/g;
+        $s =~ s/\b($APPS)(?:Craft|Koja)\b/$KOJA{$1}/g;
+        $s =~ s/\x01(\w+)\x01/$1Koja/g;
+        # The license requires naming the original: "Based on WordCraft by the ArtCraft team".
+        $s =~ s/Based on Koja (\w+) by the (?:Kojalytics|ArtCraft) team/exists $ORIGINAL{$1} ? "Based on $ORIGINAL{$1} by the ArtCraft team" : $&/ge;
+        $s =~ s/Basiert auf Koja (\w+) vom (?:Kojalytics|ArtCraft)-Team/exists $ORIGINAL{$1} ? "Basiert auf $ORIGINAL{$1} vom ArtCraft-Team" : $&/ge;
+    } else {
+        $s =~ s/\b($APPS)Craft(?=\b|[a-zäöüõ])/$1Koja/g;
+        $s =~ s/Based on (\w+)Koja by the (?:Kojalytics|ArtCraft) team/Based on $1Craft by the ArtCraft team/g;
+    }
     # MailCraft (UCS Labs) is Koja Mail. Its copyright holders ("the MailCraft contributors",
     # "the MailCraft authors") and the attribution ("Based on MailCraft") keep the name.
     $s =~ s/\bio\.github\.billsecond\.mailcraft\b/com.kojalytics.mailcraft/g;
-    $s =~ s{https?://(?:www\.)?mailcraft\.work(?:/[^\s"'<>)\\]*)?}{https://www.kojalytics.com/koja-apps}g;
+    $s =~ s{(https?)://(?:www\.)?mailcraft\.work(?:/[^\s"'<>)\\]*)?}{$1://www.kojalytics.com/koja-apps}g;
     $s =~ s/\bmailcraft\.work\b/kojalytics.com/g;
-    $s =~ s{github\.com/(?:UCSLabs|UCS-Care-Group)/mailcraft}{github.com/Kojalytics/mailcraft}g;
-    $s =~ s/(?:\b|(?<=\\n))MailCraft\b(?! contributors| authors)/Koja Mail/g;
+    $s =~ s{github\.com/(?i:UCSLabs|UCS-Care-Group)/(?i:mailcraft)\b}{github.com/Kojalytics/mailcraft}g;
+    # Mail headers (X-MailCraft-…) and the mailbox file's magic ("MailCraft index\n") are protocol and
+    # file format, not text: they keep the name, or sync and opening existing mailboxes break.
+    $s =~ s/(?<!X-)(?:\b|(?<=\\n))MailCraft\b(?! contributors| authors| index\\n)/Koja Mail/g;
     $s =~ s/Based on Koja Mail\b/Based on MailCraft/g;
+    $s =~ s/Basiert auf Koja Mail\b/Basiert auf MailCraft/g;
     return $s;
 }
 
-if ($ENV{KOJA_CODE}) {
-    s/("(?:[^"\\]|\\.)*")/rb($1)/ge;
-} else {
-    $_ = rb($_);
+# Copyright lines name the original authors.
+sub copyright {
+    my $l = shift;
+    return $l unless $l =~ /Copyright|©/ && $l =~ /Kojalytics Team|Koja \w+ contributors|\w+Koja contributors/;
+    $l =~ s/Kojalytics Team/ArtCraft Team/g;
+    $l =~ s/\b(\w+)Koja contributors/$1Craft contributors/g;
+    $l =~ s/\bKoja (\w+) contributors/exists $ORIGINAL{$1} ? "$ORIGINAL{$1} contributors" : $&/ge;
+    return $l;
 }
-if (/Copyright|©/ && /Kojalytics Team/) {
-    s/Kojalytics Team/ArtCraft Team/g;
-    s/\b(\w+)Koja contributors/$1Craft contributors/g;
+
+our $file_key;   # whether the line before was an Info.plist key that names a file (installer files)
+if ($ENV{KOJA_CODE} && $NAMES) {
+    # Only text in string literals changes. Comments, byte strings (b"…": file formats and
+    # protocols) and char literals ('"', which must not open a string) are passed over whole.
+    s{
+        (?<keep>
+            //[^\n]* | /\*.*?\*/
+          | (?<![\w])b(?: r(?<h1>\#*)".*?"\k<h1> | "(?:[^"\\]|\\.)*" | '(?:[^'\\]|\\.)' )
+          | '(?:[^'\\\n]|\\[^\n]{1,10}?)'
+        )
+      | (?<join> \.join\(\s* )? (?<text> (?<![\w])r(?<h2>\#*)".*?"\k<h2> | "(?:[^"\\]|\\.)*" )
+    }{ defined $+{text} ? ($+{join} // '') . rb($+{text}, defined $+{join}) : $+{keep} }gsex;
+    s/^(.*)$/copyright($1)/gme;
+} elsif ($ENV{KOJA_CODE}) {
+    s/("(?:[^"\\]|\\.)*")/rb($1)/ge;
+    $_ = copyright($_);
+} elsif ($NAMES && ($file_key || /Id="INSTALLFOLDER"|<key>CFBundle(?:Executable|IconFile)<\/key>\s*<string>/)) {
+    # The bundle's executable and icon file and the Windows install folder are files and folders.
+    $file_key = 0;
+    $_ = copyright($_);
+} else {
+    $file_key = $NAMES && /<key>CFBundle(?:Executable|IconFile)<\/key>\s*$/;
+    $_ = copyright(rb($_));
 }

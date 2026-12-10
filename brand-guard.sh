@@ -15,18 +15,42 @@ bad() { printf '  ✗ %s\n' "$*"; FAIL=1; }
 # Visible text: string literals in Rust code (not tests), installer files, translation catalogs.
 # MailCraft's names (Koja Mail): UCS Labs, its site and bundle id; "the MailCraft contributors" are its copyright holders.
 UCS='UCS Labs|UCS Care|mailcraft\.work|billsecond'
-PATTERN="ArtCraft|getartcraft|storytold|ai\\.storyteller|\\b(Photo|Vector|Film|Light|Pdf|Effect|Design|Word|Deck|Grid|CAD|Sound|Fig)Craft\\b|(?:\\b|(?<=\\\\n))MailCraft\\b(?! contributors| authors)|Craft App Suite|[Dd]iscord|DJ6XS33FX8|$UCS"
-ALLOW='Copyright|©|Based on|Basiert auf|MailCraft contributors|MailCraft authors|ArtCraft Team and|by the ArtCraft team|from the ArtCraft team|the ArtCraft team|not affiliated with|git = "https://github.com/storytold|github\.com/storytold/craft-fonts'
+# Named as on kojalytics.com (KOJA_NAMES): the earlier names (WordKoja) count as leftovers too, except
+# where they name files and folders (visible_rename.pl keeps those).
+OLDKOJA=""
+[ -n "${KOJA_NAMES:-}" ] && OLDKOJA="(?<![/\\\\])\\b(Photo|Vector|Film|Light|Pdf|Effect|Design|Word|Deck|Grid|CAD|Sound|Fig)Koja\\b(?![/\\\\]|\\.(?:app|exe|icns|AppDir)\\b|\\.[A-Z])|"
+PATTERN="${OLDKOJA}ArtCraft|getartcraft|storytold|ai\\.storyteller|\\b(Photo|Vector|Film|Light|Pdf|Effect|Design|Word|Deck|Grid|CAD|Sound|Fig)Craft\\b|(?:\\b|(?<=\\\\n))MailCraft\\b(?! contributors| authors)|Craft App Suite|[Dd]iscord|DJ6XS33FX8|$UCS"
+ALLOW='Copyright|[A-Za-z]+Koja\.[A-Z]|©|Based on|Basiert auf|MailCraft contributors|MailCraft authors|X-MailCraft-|b"MailCraft|MailCraft index\\n|ArtCraft Team and|by the ArtCraft team|from the ArtCraft team|the ArtCraft team|not affiliated with|git = "https://github.com/storytold|github\.com/storytold/craft-fonts'
 RS=$(git ls-files 'crates/*.rs' 'apps/*.rs' | grep -vE '(^|/)tests?(/|\.rs$)|_tests?\.rs$|/tests_[a-z0-9_]+\.rs$|/benches/|/examples/|^crates/mcp/|-cli/|/i18n(\.rs|/)')
+if [ -n "${KOJA_NAMES:-}" ]; then
+# Whole files, cut the way visible_rename.pl cuts them: comments, byte strings and char literals are
+# passed over, and a text may span lines ("…\<newline>…", r#"…"#). Test modules at the end of a file
+# (#[cfg(test)]) and folder names (.join("WordKoja")) don't count.
+HITS=$(printf '%s\n' "$RS" | tr '\n' '\0' | P="$PATTERN" A="$ALLOW" xargs -0 perl -0777 -ne '
+  my $end = /^\s*#\[cfg\(test\)\]/m ? $-[0] : length;
+  while (m{(?<keep>//[^\n]*|/\*.*?\*/|(?<![\w])b(?:r(?<h1>\#*)".*?"\k<h1>|"(?:[^"\\]|\\.)*"|\x27(?:[^\x27\\]|\\.)\x27)|\x27(?:[^\x27\\\n]|\\[^\n]{1,10}?)\x27)|(?<join>\.join\(\s*)?(?<text>(?<![\w])r(?<h2>\#*)".*?"\k<h2>|"(?:[^"\\]|\\.)*")}gs) {
+    last if $-[0] >= $end;
+    next unless defined $+{text};
+    my ($s, $at) = ($+{text}, $-[0]);
+    next if $s =~ /^.discord.$/ || $s !~ /$ENV{P}/ || (defined $+{join} && $s =~ /^"\w+Koja"$/);
+    my $from = rindex($_, "\n", $at) + 1;
+    my $to = index($_, "\n", $at); $to = length if $to < 0;
+    next if $s =~ /$ENV{A}/ || substr($_, $from, $to - $from) =~ /$ENV{A}/;
+    my $line = 1 + (substr($_, 0, $at) =~ tr/\n//);
+    (my $one = $s) =~ s/\s*\n\s*/ /g;
+    print "$ARGV:$line: $one\n";
+  }')
+else
 HITS=$(printf '%s\n' "$RS" | tr '\n' '\0' | P="$PATTERN" A="$ALLOW" xargs -0 perl -ne '
   next if /^\s*\/\//;                       # comments
   $in_test = 1 if /^\s*#\[cfg\(test\)\]/;   # test modules at the end of a file
   next if $in_test;
   while (/("(?:[^"\\]|\\.)*")/g) { my $s = $1; next if $s =~ /^.discord.$/; print "$ARGV:$.: $s\n" if $s =~ /$ENV{P}/ && $_ !~ /$ENV{A}/; }
 } continue { if (eof) { close ARGV; $in_test = 0 }')
+fi
 # Catalogs also hold unused entries (a removed Discord button's label), so only names and links count
 # there; a label the code still uses shows up in the Rust check above.
-NAMES="ArtCraft|getartcraft|storytold|ai\\.storyteller|\\b(Photo|Vector|Film|Light|Pdf|Effect|Design|Word|Deck|Grid|CAD|Sound|Fig|Mail)Craft\\b|Craft App Suite|Craft Apps\\)|$UCS"
+NAMES="${OLDKOJA:+\\b(Photo|Vector|Film|Light|Pdf|Effect|Design|Word|Deck|Grid|CAD|Sound|Fig)Koja\\b|}ArtCraft|getartcraft|storytold|ai\\.storyteller|\\b(Photo|Vector|Film|Light|Pdf|Effect|Design|Word|Deck|Grid|CAD|Sound|Fig|Mail)Craft\\b|Craft App Suite|Craft Apps\\)|$UCS"
 OTHER=$(git ls-files packaging 'crates/*' 'apps/*' | grep -E '^packaging/(macos|windows)/|/i18n/|/locales?/' \
   | grep -vE '\.(rs|png|tiff|icns|ico|ttf|otf|md)$|LICENSE|\.attribution$' \
   | tr '\n' '\0' | xargs -0 grep -nIE "$NAMES" 2>/dev/null | grep -vE "$ALLOW" | grep -vE '^[^:]+:[0-9]+:\s*(#|//)')
@@ -37,8 +61,8 @@ LM=$(git grep -n 'Learning Machines' -- packaging/windows 'apps/*/build.rs' 'cra
 [ -z "$LM" ] || { bad "Windows publisher still ArtCraft's company (run brand/windows_brand.py):"; printf '%s\n' "$LM" | cut -c1-200 | head -5 | sed 's/^/      /'; }
 
 # The attribution must name the original, not claim Kojalytics wrote it.
-CLAIM=$( { printf '%s\n' "$RS" | tr '\n' '\0' | xargs -0 grep -nE 'Based on [A-Za-z]+Koja|by the Kojalytics [Tt]eam' 2>/dev/null
-  git ls-files 'crates/*' 'apps/*' | grep -E '/i18n/|/locales?/' | tr '\n' '\0' | xargs -0 grep -nE 'Based on [A-Za-z]+Koja|Basiert auf [A-Za-z]+Koja' 2>/dev/null; } | grep -vE '^[^:]+:[0-9]+:\s*//')
+CLAIM=$( { printf '%s\n' "$RS" | tr '\n' '\0' | xargs -0 grep -nE 'Based on [A-Za-z]+Koja|Based on Koja [A-Z]|by the Kojalytics [Tt]eam' 2>/dev/null
+  git ls-files 'crates/*' 'apps/*' | grep -E '/i18n/|/locales?/' | tr '\n' '\0' | xargs -0 grep -nE 'Based on [A-Za-z]+Koja|Based on Koja [A-Z]|Basiert auf [A-Za-z]+Koja|Basiert auf Koja [A-Z]' 2>/dev/null; } | grep -vE '^[^:]+:[0-9]+:\s*//')
 [ -z "$CLAIM" ] || { bad "attribution rewritten (must say 'Based on <X>Craft by the ArtCraft team'):"; printf '%s\n' "$CLAIM" | cut -c1-200 | head -5 | sed 's/^/      /'; }
 
 # GitHub buttons and source links in the UI.

@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Forks one Craft app (github.com/storytold/<id>, or another source named in apps.sh) to
-# github.com/Kojalytics and rebrands it as a Koja app, the way WordKoja, GridKoja and DeckKoja were done:
+# github.com/Kojalytics and rebrands it as a Koja app (named as on kojalytics.com: Koja Write, Koja Tables, …):
 #
-#   brand/rebrand.sh pdfcraft PdfKoja
-#   KOJALYTICS_DISCORD=https://discord.gg/<invite> brand/rebrand.sh pdfcraft PdfKoja
+#   brand/rebrand.sh pdfcraft "Koja PDF"
+#   KOJALYTICS_DISCORD=https://discord.gg/<invite> brand/rebrand.sh pdfcraft "Koja PDF"
 #                         (points ArtCraft's Discord links at Kojalytics' own server)
 #
 # - checks the code license (MIT or Apache-2.0 only) before touching anything
-# - removes the ArtCraft marks (docs/brand) and renames ArtCraft → Kojalytics, <X>Craft → <X>Koja,
+# - removes the ArtCraft marks (docs/brand) and renames ArtCraft → Kojalytics, WordCraft → Koja Write (and the
+#   earlier Koja names, WordKoja → Koja Write; see visible_rename.pl),
 #   storytold → Kojalytics, getartcraft.com → kojalytics.com, ai.storyteller.* → com.kojalytics.*
 # - keeps what the license requires: ArtCraft copyright lines, and NOTICE names the original
 # - adds the Kojalytics license check (brand/koja_license.rs) and gates the app window with it
@@ -17,15 +18,18 @@
 # authorship sentences, test fixtures) and the commands to build and test.
 set -euo pipefail
 
-ID="${1:?usage: rebrand.sh <app-id, e.g. pdfcraft> <KojaName, e.g. PdfKoja>}"
+ID="${1:?usage: rebrand.sh <app-id, e.g. pdfcraft> <KojaName, e.g. "Koja PDF">}"
 NEW="${2:?usage: rebrand.sh <app-id> <KojaName>}"
 BRAND="$(cd "$(dirname "$0")" && pwd)"
 source "$BRAND/apps.sh"
 OLD="$(original_name "$ID")"
 UPSTREAM="$(upstream_repo "$ID")"
-APPS="$(dirname "$BRAND")"
+APPS="${APPS:-$(dirname "$BRAND")}"
 REPO="$APPS/$ID"
 step() { printf '\n==> %s\n' "$*"; }
+# An app named as on kojalytics.com ("Koja Write", not "WordKoja") gets the website's names everywhere
+# (visible_rename.pl, brand-guard.sh).
+case "$NEW" in "Koja "*) export KOJA_NAMES=1 ;; esac
 
 step "license of $UPSTREAM"
 LICENSE="$(gh api "repos/$UPSTREAM" --jq '.license.spdx_id // "NONE"')"
@@ -67,6 +71,8 @@ step "rename what customers see"
 # tests stay as they are, so nothing internal breaks.
 TEXT_DIRS=(crates apps packaging)
 MATCH=(-e ArtCraft -e Craft -e storytold -e getartcraft -e ai.storyteller)
+# Named as on kojalytics.com: text from before (WordKoja) is renamed too.
+[ -n "${KOJA_NAMES:-}" ] && MATCH+=(-e Koja)
 # Installer files and translation catalogs: everything in them is shown to the customer.
 VISIBLE=$( { grep -rlI "${MATCH[@]}" packaging 2>/dev/null || true; grep -rlI "${MATCH[@]}" crates apps --include='*.tsv' --include='*.ftl' --include='*.po' --include='*.pot' --include='*.json' --include='*.toml' --include='*.yaml' --include='*.yml' 2>/dev/null | grep -iE 'i18n|/locales?/|/translations?/|/lang/' || true; } | sort -u)
 [ -n "$VISIBLE" ] && printf '%s\n' "$VISIBLE" | tr '\n' '\0' | xargs -0 perl -pi "$BRAND/visible_rename.pl"
@@ -127,6 +133,9 @@ if head -1 NOTICE | grep -q "^$OLD\$"; then
     s{The ArtCraft name, wordmark and logos in docs/brand/ are trademarks of the ArtCraft Team\. They are\nnot open source and are not covered by the license above; their terms are in\ndocs/brand/LICENSE-brand\.txt\.\n}{Changes by Kojalytics: renamed the app to $n, removed the ArtCraft name and marks,\npointed links and updates at github.com/Kojalytics and kojalytics.com, and added the Kojalytics\nlicense check. Kojalytics is not affiliated with, sponsored or endorsed by the ArtCraft Team.\nThe Kojalytics name and logo are trademarks of Kojalytics and are not covered by the license above.\n};
   ' NOTICE
   head -4 NOTICE
+elif [ -n "${KOJA_NAMES:-}" ] && head -1 NOTICE | grep -qE 'Koja'; then
+  # Already Kojalytics': the app's name follows (WordKoja → Koja Write); the copyright lines keep theirs.
+  perl -pi "$BRAND/visible_rename.pl" NOTICE && head -1 NOTICE
 else
   echo "NOTICE starts differently: edit it by hand (keep the ArtCraft copyright, add Kojalytics' changes)"
 fi
