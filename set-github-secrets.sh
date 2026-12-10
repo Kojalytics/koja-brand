@@ -7,7 +7,7 @@
 set -euo pipefail
 
 P12="${1:-$HOME/Desktop/kojalytics-developer-id.p12}"
-REPOS=(craft-launcher wordcraft gridcraft deckcraft pdfcraft photocraft vectorcraft filmcraft lightcraft effectcraft designcraft cadcraft soundcraft figcraft)
+REPOS=(craft-launcher wordcraft gridcraft deckcraft pdfcraft photocraft vectorcraft filmcraft lightcraft effectcraft designcraft cadcraft soundcraft figcraft mailcraft)
 TEAM_ID="SF4KRG2343"
 
 [ -f "$P12" ] || { echo "Zertifikatsdatei nicht gefunden: $P12" >&2; exit 1; }

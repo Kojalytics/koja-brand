@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Forks one Craft app (github.com/storytold/<id>) to github.com/Kojalytics and rebrands it as a
-# Koja app, the way WordKoja, GridKoja and DeckKoja were done:
+# Forks one Craft app (github.com/storytold/<id>, or another source named in apps.sh) to
+# github.com/Kojalytics and rebrands it as a Koja app, the way WordKoja, GridKoja and DeckKoja were done:
 #
 #   brand/rebrand.sh pdfcraft PdfKoja
 #   KOJALYTICS_DISCORD=https://discord.gg/<invite> brand/rebrand.sh pdfcraft PdfKoja
@@ -19,24 +19,30 @@ set -euo pipefail
 
 ID="${1:?usage: rebrand.sh <app-id, e.g. pdfcraft> <KojaName, e.g. PdfKoja>}"
 NEW="${2:?usage: rebrand.sh <app-id> <KojaName>}"
-OLD="${NEW%Koja}Craft"
 BRAND="$(cd "$(dirname "$0")" && pwd)"
+source "$BRAND/apps.sh"
+OLD="$(original_name "$ID")"
+UPSTREAM="$(upstream_repo "$ID")"
 APPS="$(dirname "$BRAND")"
 REPO="$APPS/$ID"
 step() { printf '\n==> %s\n' "$*"; }
 
-step "license of storytold/$ID"
-LICENSE="$(gh api "repos/storytold/$ID" --jq '.license.spdx_id // "NONE"')"
+step "license of $UPSTREAM"
+LICENSE="$(gh api "repos/$UPSTREAM" --jq '.license.spdx_id // "NONE"')"
+# A choice of MIT or Apache-2.0 (two license files) is one GitHub can't name.
+if [ "$LICENSE" = NONE ] || [ "$LICENSE" = NOASSERTION ]; then
+  gh api "repos/$UPSTREAM/contents/LICENSE-MIT" >/dev/null 2>&1 && gh api "repos/$UPSTREAM/contents/LICENSE-APACHE" >/dev/null 2>&1 && LICENSE=MIT
+fi
 case "$LICENSE" in
   Apache-2.0 | MIT) echo "$LICENSE: may be modified and sold with attribution" ;;
-  *) echo "error: storytold/$ID is licensed '$LICENSE', not MIT/Apache-2.0. Stop: check it by hand." >&2; exit 1 ;;
+  *) echo "error: $UPSTREAM is licensed '$LICENSE', not MIT/Apache-2.0. Stop: check it by hand." >&2; exit 1 ;;
 esac
 
 step "fork and clone"
-gh repo view "Kojalytics/$ID" >/dev/null 2>&1 || gh repo fork "storytold/$ID" --clone=false
+gh repo view "Kojalytics/$ID" >/dev/null 2>&1 || gh repo fork "$UPSTREAM" --clone=false
 if [ ! -d "$REPO/.git" ]; then
   git clone -q --depth 50 "https://github.com/Kojalytics/$ID.git" "$REPO"
-  git -C "$REPO" remote add upstream "https://github.com/storytold/$ID.git"
+  git -C "$REPO" remote add upstream "https://github.com/$UPSTREAM.git"
 fi
 cd "$REPO"
 [ -f "apps/$ID/src/main.rs" ] || { echo "error: apps/$ID/src/main.rs not found; this app is laid out differently" >&2; exit 1; }
@@ -62,7 +68,7 @@ step "rename what customers see"
 TEXT_DIRS=(crates apps packaging)
 MATCH=(-e ArtCraft -e Craft -e storytold -e getartcraft -e ai.storyteller)
 # Installer files and translation catalogs: everything in them is shown to the customer.
-VISIBLE=$( { grep -rlI "${MATCH[@]}" packaging 2>/dev/null || true; grep -rlI "${MATCH[@]}" crates apps --include='*.tsv' --include='*.ftl' --include='*.po' --include='*.json' --include='*.toml' --include='*.yaml' --include='*.yml' 2>/dev/null | grep -iE 'i18n|/locales?/|/translations?/|/lang/' || true; } | sort -u)
+VISIBLE=$( { grep -rlI "${MATCH[@]}" packaging 2>/dev/null || true; grep -rlI "${MATCH[@]}" crates apps --include='*.tsv' --include='*.ftl' --include='*.po' --include='*.pot' --include='*.json' --include='*.toml' --include='*.yaml' --include='*.yml' 2>/dev/null | grep -iE 'i18n|/locales?/|/translations?/|/lang/' || true; } | sort -u)
 [ -n "$VISIBLE" ] && printf '%s\n' "$VISIBLE" | tr '\n' '\0' | xargs -0 perl -pi "$BRAND/visible_rename.pl"
 # Rust code: only inside "…" string literals, and not in tests.
 CODE=$(grep -rlI "${MATCH[@]}" crates apps --include='*.rs' 2>/dev/null | grep -v -e '/tests/' -e 'tests\.rs$' -e '_tests\.rs$' || true)

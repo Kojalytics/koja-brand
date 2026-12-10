@@ -13,8 +13,10 @@ FAIL=0
 bad() { printf '  ✗ %s\n' "$*"; FAIL=1; }
 
 # Visible text: string literals in Rust code (not tests), installer files, translation catalogs.
-PATTERN='ArtCraft|getartcraft|storytold|ai\.storyteller|\b(Photo|Vector|Film|Light|Pdf|Effect|Design|Word|Deck|Grid|CAD|Sound|Fig)Craft\b|Craft App Suite|[Dd]iscord|DJ6XS33FX8'
-ALLOW='Copyright|©|Based on|ArtCraft Team and|by the ArtCraft team|from the ArtCraft team|the ArtCraft team|not affiliated with|git = "https://github.com/storytold|github\.com/storytold/craft-fonts'
+# MailCraft's names (Koja Mail): UCS Labs, its site and bundle id; "the MailCraft contributors" are its copyright holders.
+UCS='UCS Labs|UCS Care|mailcraft\.work|billsecond'
+PATTERN="ArtCraft|getartcraft|storytold|ai\\.storyteller|\\b(Photo|Vector|Film|Light|Pdf|Effect|Design|Word|Deck|Grid|CAD|Sound|Fig)Craft\\b|(?:\\b|(?<=\\\\n))MailCraft\\b(?! contributors| authors)|Craft App Suite|[Dd]iscord|DJ6XS33FX8|$UCS"
+ALLOW='Copyright|©|Based on|Basiert auf|MailCraft contributors|MailCraft authors|ArtCraft Team and|by the ArtCraft team|from the ArtCraft team|the ArtCraft team|not affiliated with|git = "https://github.com/storytold|github\.com/storytold/craft-fonts'
 RS=$(git ls-files 'crates/*.rs' 'apps/*.rs' | grep -vE '(^|/)tests?(/|\.rs$)|_tests?\.rs$|/tests_[a-z0-9_]+\.rs$|/benches/|/examples/|^crates/mcp/|-cli/|/i18n(\.rs|/)')
 HITS=$(printf '%s\n' "$RS" | tr '\n' '\0' | P="$PATTERN" A="$ALLOW" xargs -0 perl -ne '
   next if /^\s*\/\//;                       # comments
@@ -24,7 +26,7 @@ HITS=$(printf '%s\n' "$RS" | tr '\n' '\0' | P="$PATTERN" A="$ALLOW" xargs -0 per
 } continue { if (eof) { close ARGV; $in_test = 0 }')
 # Catalogs also hold unused entries (a removed Discord button's label), so only names and links count
 # there; a label the code still uses shows up in the Rust check above.
-NAMES='ArtCraft|getartcraft|storytold|ai\.storyteller|\b(Photo|Vector|Film|Light|Pdf|Effect|Design|Word|Deck|Grid|CAD|Sound|Fig)Craft\b|Craft App Suite|Craft Apps\)'
+NAMES="ArtCraft|getartcraft|storytold|ai\\.storyteller|\\b(Photo|Vector|Film|Light|Pdf|Effect|Design|Word|Deck|Grid|CAD|Sound|Fig|Mail)Craft\\b|Craft App Suite|Craft Apps\\)|$UCS"
 OTHER=$(git ls-files packaging 'crates/*' 'apps/*' | grep -E '^packaging/(macos|windows)/|/i18n/|/locales?/' \
   | grep -vE '\.(rs|png|tiff|icns|ico|ttf|otf|md)$|LICENSE|\.attribution$' \
   | tr '\n' '\0' | xargs -0 grep -nIE "$NAMES" 2>/dev/null | grep -vE "$ALLOW" | grep -vE '^[^:]+:[0-9]+:\s*(#|//)')

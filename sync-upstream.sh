@@ -3,7 +3,8 @@
 #
 #   brand/sync-upstream.sh wordcraft WordKoja          (in Kojalytics-Apps, or CI with BRAND/APPS set)
 #
-# 1. finds the newest release tag of storytold/<id>; stops (exit 0) when we already have it
+# 1. finds the newest release tag of storytold/<id> (or the source apps.sh names); stops (exit 0)
+#    when we already have it
 # 2. merges it on branch koja-sync; where ArtCraft and Kojalytics changed the same lines, ArtCraft's
 #    code wins (keeps the app correct) and the branding is applied again in step 3
 # 3. brand/rebrand.sh, then brand/brand-guard.sh: nothing ArtCraft/Craft/Discord may be visible
@@ -12,13 +13,14 @@
 set -euo pipefail
 ID="${1:?usage: sync-upstream.sh <app-id> <KojaName>}"
 NEW="${2:?usage: sync-upstream.sh <app-id> <KojaName>}"
-OLD="${NEW%Koja}Craft"
 BRAND="${BRAND:-$(cd "$(dirname "$0")" && pwd)}"
+source "$BRAND/apps.sh"
+OLD="$(original_name "$ID")"
 APPS="${APPS:-$(dirname "$BRAND")}"
 cd "$APPS/$ID"
 export PATH="$HOME/.cargo/bin:$PATH"
 
-git remote get-url upstream >/dev/null 2>&1 || git remote add upstream "https://github.com/storytold/$ID.git"
+git remote get-url upstream >/dev/null 2>&1 || git remote add upstream "https://github.com/$(upstream_repo "$ID").git"
 git fetch -q upstream --tags
 LATEST=$(git ls-remote --tags --refs upstream 'v*' | sed 's|.*refs/tags/||' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
 OURS="v$(grep -m1 -E '^version = "' Cargo.toml | cut -d'"' -f2)"
@@ -44,7 +46,7 @@ if ! git merge -q --no-edit -X theirs "$LATEST"; then
 fi
 # Translation catalogs are data: take ArtCraft's as they are (all languages stay in step); rebrand.sh
 # renames them the same way it renames the code, so keys and code strings match again.
-CATALOGS=$(git ls-tree -r --name-only "$LATEST" -- crates apps | grep -E '/(i18n|locales?)/[^/]+\.(tsv|ftl|po|json|toml)$' || true)
+CATALOGS=$(git ls-tree -r --name-only "$LATEST" -- crates apps | grep -E '/(i18n|locales?)/[^/]+\.(tsv|ftl|po|pot|json|toml)$' || true)
 if [ -n "$CATALOGS" ]; then printf '%s\n' "$CATALOGS" | tr '\n' '\0' | xargs -0 git checkout "$LATEST" --; fi
 # Only Kojalytics' own workflows run in these repos: drop any ArtCraft added or brought back.
 for w in $(git ls-files .github/workflows); do

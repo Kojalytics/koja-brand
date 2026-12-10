@@ -6,7 +6,7 @@
 #   bash brand/set-windows-signing-secrets.sh
 set -euo pipefail
 
-REPOS=(craft-launcher wordcraft gridcraft deckcraft pdfcraft photocraft vectorcraft filmcraft lightcraft effectcraft designcraft cadcraft soundcraft figcraft)
+REPOS=(craft-launcher wordcraft gridcraft deckcraft pdfcraft photocraft vectorcraft filmcraft lightcraft effectcraft designcraft cadcraft soundcraft figcraft mailcraft)
 
 gh auth status >/dev/null 2>&1 || { echo "Bitte zuerst bei GitHub anmelden: gh auth login" >&2; exit 1; }
 

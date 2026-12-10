@@ -18,6 +18,14 @@ sub rb {
     $s =~ s/\b(Photo|Vector|Film|Light|Pdf|Effect|Design|Word|Deck|Grid|CAD|Sound|Fig)Craft(?=\b|[a-zäöüõ])/$1Koja/g;
     # The license requires naming the original: "Based on WordCraft by the ArtCraft team".
     $s =~ s/Based on (\w+)Koja by the (?:Kojalytics|ArtCraft) team/Based on $1Craft by the ArtCraft team/g;
+    # MailCraft (UCS Labs) is Koja Mail. Its copyright holders ("the MailCraft contributors",
+    # "the MailCraft authors") and the attribution ("Based on MailCraft") keep the name.
+    $s =~ s/\bio\.github\.billsecond\.mailcraft\b/com.kojalytics.mailcraft/g;
+    $s =~ s{https?://(?:www\.)?mailcraft\.work(?:/[^\s"'<>)\\]*)?}{https://www.kojalytics.com/koja-apps}g;
+    $s =~ s/\bmailcraft\.work\b/kojalytics.com/g;
+    $s =~ s{github\.com/(?:UCSLabs|UCS-Care-Group)/mailcraft}{github.com/Kojalytics/mailcraft}g;
+    $s =~ s/(?:\b|(?<=\\n))MailCraft\b(?! contributors| authors)/Koja Mail/g;
+    $s =~ s/Based on Koja Mail\b/Based on MailCraft/g;
     return $s;
 }
 

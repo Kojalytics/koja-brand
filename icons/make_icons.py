@@ -341,6 +341,21 @@ ICONS["cadcraft"] = ("CADKoja", "#4C78B8", "#0E2547", "#EAF2FF", "#020B1C", "",
     f'<circle cx="{_lt[0] - 6:.2f}" cy="{(_lt[1] + _lb[1]) / 2:.2f}" r="1.3"/></g>')
 
 
+# Koja Mail: a letter rising out of an envelope, with a new-mail dot
+ICONS["mailcraft"] = ("Koja Mail", "#7C8CFF", "#2F2AA6", "#E8EBFF", "#14105C",
+    lin("{a}-back", [(0, "#C9D0FF", 1), (1, "#8F9AF0", 1)])
+    + lin("{a}-dot", [(0, "#FFB86B", 1), (1, "#F2542D", 1)]),
+    '<g filter="url(#{a}-s)"><rect x="20" y="40" width="60" height="38" rx="5" fill="url(#{a}-back)"/></g>'
+    '<g filter="url(#{a}-s)"><rect x="29" y="20" width="42" height="42" rx="3.5" fill="#FFFFFF"/></g>'
+    '<rect x="35" y="27.5" width="18" height="4.4" rx="2.2" fill="#3F3BC4"/>'
+    '<rect x="35" y="36" width="30" height="2.6" rx="1.3" fill="#B9C0F2"/>'
+    '<rect x="35" y="42" width="30" height="2.6" rx="1.3" fill="#B9C0F2"/>'
+    '<rect x="35" y="48" width="21" height="2.6" rx="1.3" fill="#B9C0F2"/>'
+    '<g filter="url(#{a}-s)"><path d="M20 46L50 64.5L80 46V73A5 5 0 0 1 75 78H25A5 5 0 0 1 20 73Z" fill="url(#{a}-w)"/></g>'
+    '<path d="M22.5 75L42 59.5M77.5 75L58 59.5" stroke="#C9D0FF" stroke-width="1.3" stroke-linecap="round"/>'
+    '<g filter="url(#{a}-s)"><circle cx="76.5" cy="26.5" r="8.5" fill="url(#{a}-dot)"/></g>'
+    '<circle cx="76.5" cy="26.5" r="3.1" fill="#FFFFFF"/>')
+
 def svg(inner):
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">{inner}</svg>\n'
 
