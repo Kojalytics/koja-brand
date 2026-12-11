@@ -14,10 +14,13 @@
 #    these branches contains gets a branch pin-<sha7> of its own
 # Exit 0 = every pinned commit is in a Kojalytics copy, 1 = at least one is not (see the output).
 #
-# If ArtCraft is gone, point the builds at the copies before cargo runs, e.g. as a CI step:
+# The app workflows (kojalytics-release.yml, kojalytics-windows.yml, koja-sync.yml) switch to the
+# copies on their own: an ArtCraft or UCS Labs repository the build needs that does not answer is
+# fetched from Kojalytics/<repo> instead (Actions › Kojalytics release (Windows) › Run workflow with
+# force_kojalytics_copies tests that). To build on a computer while ArtCraft is gone:
 #   git config --global url."https://github.com/Kojalytics/".insteadOf "https://github.com/storytold/"
 #   git config --global url."https://github.com/Kojalytics/winit".insteadOf "https://github.com/UCSLabs/winit"
-#   echo CARGO_NET_GIT_FETCH_WITH_CLI=true >> "$GITHUB_ENV"
+#   export CARGO_NET_GIT_FETCH_WITH_CLI=true
 set -uo pipefail
 FORKS="storytold/craft-libs storytold/winprint.rs storytold/indd-utils storytold/craft-fonts UCSLabs/winit"
 APP_COPIES="pdfcraft filmcraft"
