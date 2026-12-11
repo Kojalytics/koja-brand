@@ -12,7 +12,7 @@ from UCS Labs' MailCraft) branded:
 | `sync-upstream.sh <id> <KojaName>` | Merges the original's newest release, rebrands, runs the guard and the tests |
 | `koja-sync.yml` | Monthly GitHub workflow in each app repo: sync, build, sign and notarize; publishes the Mac build at once as a pre-release (free) and tests the Windows build unsigned |
 | `kojalytics-ask.yml`, `kojalytics-approve.yml` | Ask the owner by email whether to sign the Windows build (paid per signature); a reply "Ja" signs and publishes it (`kojalytics-publish.yml`), no reply costs nothing |
-| `secure-upstream.sh` | Keeps Kojalytics copies of the ArtCraft code the apps build from (craft-libs, winprint.rs, indd-utils, craft-fonts, pdfcraft, filmcraft) and of UCS Labs' winit (Koja Mail), so the apps still build if those repos disappear. Run it after every update from ArtCraft; the emergency switch is in its header |
+| `secure-upstream.sh` | Keeps Kojalytics copies of the ArtCraft code the apps build from (craft-libs, winprint.rs, indd-utils, craft-fonts, pdfcraft, filmcraft) and of UCS Labs' winit (Koja Mail), so the apps still build if those repos disappear: the app workflows switch to these copies on their own when ArtCraft or UCS Labs do not answer (`force_kojalytics_copies` in kojalytics-windows.yml tests it). Run it after every update from ArtCraft |
 
 The apps are MIT/Apache-2.0 licensed by the ArtCraft Team; Kojalytics is not affiliated with,
 sponsored or endorsed by the ArtCraft Team. Koja Mail is based on MailCraft (MIT/Apache-2.0, the
