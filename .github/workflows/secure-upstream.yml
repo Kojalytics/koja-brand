@@ -1,7 +1,8 @@
 name: Keep Kojalytics' copies of the ArtCraft and UCS Labs code
 
-# Every day: secure-upstream.sh brings Kojalytics' copies of the ArtCraft (github.com/storytold) and
-# UCS Labs (github.com/UCSLabs) code up to date and keeps every commit the Koja apps pin in them, so
+# Twice a month, on the 8th and the 22nd (the 8th comes right after koja-sync's monthly update on the
+# first Monday): secure-upstream.sh brings Kojalytics' copies of the ArtCraft (github.com/storytold)
+# and UCS Labs (github.com/UCSLabs) code up to date and keeps every commit the Koja apps pin in them, so
 # the app builds can switch to the copies when those are gone. A failed run (a pinned commit not
 # kept, or the token missing or expired) makes GitHub email the owner.
 #
@@ -14,7 +15,7 @@ name: Keep Kojalytics' copies of the ArtCraft and UCS Labs code
 
 on:
   schedule:
-    - cron: "23 6 * * *"
+    - cron: "23 6 8,22 * *"
   workflow_dispatch:
 
 permissions:
@@ -42,7 +43,7 @@ jobs:
 
       # GitHub stops the scheduled runs of a public repository after 60 days without commits; enabling
       # the workflow again on every run starts those 60 days over.
-      - name: Keep the daily run on
+      - name: Keep the scheduled runs on
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
