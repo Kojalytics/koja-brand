@@ -1,0 +1,49 @@
+name: Keep Kojalytics' copies of the ArtCraft and UCS Labs code
+
+# Every day: secure-upstream.sh brings Kojalytics' copies of the ArtCraft (github.com/storytold) and
+# UCS Labs (github.com/UCSLabs) code up to date and keeps every commit the Koja apps pin in them, so
+# the app builds can switch to the copies when those are gone. A failed run (a pinned commit not
+# kept, or the token missing or expired) makes GitHub email the owner.
+#
+# Writing to the copies needs the secret KOJA_UPSTREAM_TOKEN (this workflow's own token can only
+# write to koja-brand): a fine-grained token of the Kojalytics account, github.com › Settings ›
+# Developer settings › Fine-grained tokens, with
+#   Repository access: only craft-libs, winprint.rs, indd-utils, craft-fonts, winit, pdfcraft, filmcraft
+#   Permissions: Contents and Workflows, both "Read and write"
+# stored in koja-brand › Settings › Secrets and variables › Actions as KOJA_UPSTREAM_TOKEN.
+
+on:
+  schedule:
+    - cron: "23 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: secure-upstream
+  cancel-in-progress: false
+
+jobs:
+  secure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Copies up to date, every pinned commit kept
+        env:
+          GH_TOKEN: ${{ secrets.KOJA_UPSTREAM_TOKEN }}
+        run: |
+          [ -n "$GH_TOKEN" ] || { echo "::error::The secret KOJA_UPSTREAM_TOKEN is missing, so the copies were not updated: see the top of .github/workflows/secure-upstream.yml."; exit 1; }
+          gh api user --jq .login >/dev/null || { echo "::error::KOJA_UPSTREAM_TOKEN does not work (expired?): make a new one as the top of .github/workflows/secure-upstream.yml says."; exit 1; }
+          bash secure-upstream.sh || { echo "::error::Not every ArtCraft or UCS Labs commit the apps pin is in a Kojalytics copy (see the log): without ArtCraft or UCS Labs those apps could not be built."; exit 1; }
+
+      # GitHub stops the scheduled runs of a public repository after 60 days without commits; enabling
+      # the workflow again on every run starts those 60 days over.
+      - name: Keep the daily run on
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/secure-upstream.yml/enable"

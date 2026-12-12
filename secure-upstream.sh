@@ -3,7 +3,10 @@
 # apps can still be built if ArtCraft (github.com/storytold) or UCS Labs (github.com/UCSLabs) take
 # their repositories down:
 #
-#   brand/secure-upstream.sh        (gh signed in as Kojalytics; run it after every update from ArtCraft)
+#   brand/secure-upstream.sh        (gh signed in as Kojalytics)
+#
+# It runs every day in GitHub Actions (.github/workflows/secure-upstream.yml, with the token
+# KOJA_UPSTREAM_TOKEN), so the copies follow every update from ArtCraft on their own.
 #
 # At build time the apps fetch storytold/craft-libs (all 13), winprint.rs (PdfKoja, PhotoKoja),
 # indd-utils (DesignKoja), parts of pdfcraft (DesignKoja) and filmcraft (EffectKoja), and LightKoja
