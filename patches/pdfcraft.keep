@@ -1,0 +1,3 @@
+# Texts that name a file or folder and keep Koja PDF's one-word name (visible_rename.pl, brand-guard.sh).
+# Where the OCR models are on Windows: the install folder Program Files\PdfKoja.
+("windows", "PdfKoja", "PdfKoja/models")

@@ -1,0 +1,3 @@
+# Texts that name a file or folder and keep Koja Write's one-word name (visible_rename.pl, brand-guard.sh).
+# The settings folder's name, as control-key's test checks it (…/Application Support/WordKoja).
+name == "WordKoja"
