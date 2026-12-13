@@ -56,7 +56,9 @@ cd "$REPO"
 [ -f "apps/$ID/src/main.rs" ] || { echo "error: apps/$ID/src/main.rs not found; this app is laid out differently" >&2; exit 1; }
 
 step "remove the ArtCraft marks"
-if git ls-files docs/brand | grep -q .; then git rm -q -r docs/brand && echo "docs/brand removed"; fi
+# Kojalytics' own logo files there (an app rebranded before) stay: the code embeds them.
+MARKS=$(git ls-files docs/brand | grep -v '^docs/brand/kojalytics-' || true)
+if [ -n "$MARKS" ]; then printf '%s\n' "$MARKS" | tr '\n' '\0' | xargs -0 git rm -q -- && echo "ArtCraft marks removed from docs/brand"; fi
 # Code that embeds the marks (include_bytes!/include_image! of docs/brand/artcraft-*.svg) gets
 # Kojalytics' own logo files instead.
 if grep -rqI -e "docs/brand/artcraft-" -e "bytes://artcraft-" crates apps 2>/dev/null; then
