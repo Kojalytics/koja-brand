@@ -105,14 +105,16 @@ our $file_key;   # whether the line before was an Info.plist key that names a fi
 if ($ENV{KOJA_CODE} && $NAMES) {
     # Only text in string literals changes. Comments, byte strings (b"…": file formats and
     # protocols) and char literals ('"', which must not open a string) are passed over whole.
+    # In tests (KOJA_TESTS) byte strings follow too: there they check what the code writes.
+    my $bytes = $ENV{KOJA_TESTS} ? '(?!)' : '';
     $_ = hold($_);
     s{
         (?<keep>
             //[^\n]* | /\*.*?\*/
-          | (?<![\w])b(?: r(?<h1>\#*)".*?"\k<h1> | "(?:[^"\\]|\\.)*" | '(?:[^'\\]|\\.)' )
+          | (?<![\w])b$bytes(?: r(?<h1>\#*)".*?"\k<h1> | "(?:[^"\\]|\\.)*" | '(?:[^'\\]|\\.)' )
           | '(?:[^'\\\n]|\\[^\n]{1,10}?)'
         )
-      | (?<join> (?:\.join|\bstorage_dir|\bprefs_path_for)\(\s* )? (?<text> (?<![\w])r(?<h2>\#*)".*?"\k<h2> | "(?:[^"\\]|\\.)*" )
+      | (?<join> (?:\.join|\bstorage_dir|\bprefs_path_for)\(\s* )? (?<text> (?<![\w])b?r(?<h2>\#*)".*?"\k<h2> | "(?:[^"\\]|\\.)*" )
     }{ defined $+{text} ? ($+{join} // '') . rb($+{text}, defined $+{join}) : $+{keep} }gsex;
     $_ = release($_);
     s/^(.*)$/copyright($1)/gme;

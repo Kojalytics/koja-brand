@@ -88,7 +88,7 @@ echo "$(printf '%s\n' "$VISIBLE" | grep -c .) installer/translation files, $(pri
 # rename; the same rules keep folder and file names in both. (Koja Mail's patch renames its tests.)
 if [ -n "${KOJA_NAMES:-}" ]; then
   TESTS=$(grep -rlIE '(Photo|Vector|Film|Light|Pdf|Effect|Design|Word|Deck|Grid|CAD|Sound|Fig)Koja' crates apps --include='*.rs' 2>/dev/null | grep -e '/tests/' -e 'tests\.rs$' || true)
-  [ -n "$TESTS" ] && printf '%s\n' "$TESTS" | tr '\n' '\0' | KOJA_CODE=1 xargs -0 perl -pi "$BRAND/visible_rename.pl"
+  [ -n "$TESTS" ] && printf '%s\n' "$TESTS" | tr '\n' '\0' | KOJA_CODE=1 KOJA_TESTS=1 xargs -0 perl -pi "$BRAND/visible_rename.pl"
   echo "$(printf '%s\n' "$TESTS" | grep -c .) test files follow"
 fi
 # Koja apps have no Discord: strip ArtCraft's Discord buttons, menu entries and links from the code.
