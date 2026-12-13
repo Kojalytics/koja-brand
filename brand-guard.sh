@@ -18,9 +18,14 @@ UCS='UCS Labs|UCS Care|mailcraft\.work|billsecond'
 # Named as on kojalytics.com (KOJA_NAMES): the earlier names (WordKoja) count as leftovers too, except
 # where they name files and folders (visible_rename.pl keeps those).
 OLDKOJA=""
-[ -n "${KOJA_NAMES:-}" ] && OLDKOJA="(?<![/\\\\])\\b(Photo|Vector|Film|Light|Pdf|Effect|Design|Word|Deck|Grid|CAD|Sound|Fig)Koja\\b(?![/\\\\]|\\.(?:app|exe|icns|AppDir)\\b|\\.[A-Z])|"
+[ -n "${KOJA_NAMES:-}" ] && OLDKOJA="(?<![/\\\\])\\b(Photo|Vector|Film|Light|Pdf|Effect|Design|Word|Deck|Grid|CAD|Sound|Fig)Koja\\b(?!/|\\\\(?!b0\\b)|\\.(?:app|exe|icns|AppDir)\\b|\\.[A-Z])|"
 PATTERN="${OLDKOJA}ArtCraft|getartcraft|storytold|ai\\.storyteller|\\b(Photo|Vector|Film|Light|Pdf|Effect|Design|Word|Deck|Grid|CAD|Sound|Fig)Craft\\b|(?:\\b|(?<=\\\\n))MailCraft\\b(?! contributors| authors)|Craft App Suite|[Dd]iscord|DJ6XS33FX8|$UCS"
-ALLOW='Copyright|[A-Za-z]+Koja\.[A-Z]|©|Based on|Basiert auf|MailCraft contributors|MailCraft authors|X-MailCraft-|b"MailCraft|MailCraft index\\n|ArtCraft Team and|by the ArtCraft team|from the ArtCraft team|the ArtCraft team|not affiliated with|git = "https://github.com/storytold|github\.com/storytold/craft-fonts'
+ALLOW='Copyright|[A-Za-z]+Koja\.[A-Z]|registeredAppMachine=|RegisteredApplications" Name=|©|Based on|Basiert auf|MailCraft contributors|MailCraft authors|X-MailCraft-|b"MailCraft|MailCraft index\\n|ArtCraft Team and|by the ArtCraft team|from the ArtCraft team|the ArtCraft team|not affiliated with|git = "https://github.com/storytold|github\.com/storytold/craft-fonts'
+# brand/patches/<id>.keep: texts that name a file or folder and keep the one-word name (visible_rename.pl).
+if [ -n "${KOJA_NAMES:-}" ] && [ -f "$HERE/patches/$ID.keep" ]; then
+  KEEP=$(perl -ne 'chomp; next if /^\s*(?:#|$)/; (my $r = quotemeta) =~ s/(\w+)Koja/$1(?:Craft|Koja)/g; push @r, $r; END { print join "|", @r }' "$HERE/patches/$ID.keep")
+  [ -z "$KEEP" ] || ALLOW="$ALLOW|$KEEP"
+fi
 RS=$(git ls-files 'crates/*.rs' 'apps/*.rs' | grep -vE '(^|/)tests?(/|\.rs$)|_tests?\.rs$|/tests_[a-z0-9_]+\.rs$|/benches/|/examples/|^crates/mcp/|-cli/|/i18n(\.rs|/)')
 if [ -n "${KOJA_NAMES:-}" ]; then
 # Whole files, cut the way visible_rename.pl cuts them: comments, byte strings and char literals are
@@ -28,11 +33,12 @@ if [ -n "${KOJA_NAMES:-}" ]; then
 # (#[cfg(test)]) and folder names (.join("WordKoja")) don't count.
 HITS=$(printf '%s\n' "$RS" | tr '\n' '\0' | P="$PATTERN" A="$ALLOW" xargs -0 perl -0777 -ne '
   my $end = /^\s*#\[cfg\(test\)\]/m ? $-[0] : length;
-  while (m{(?<keep>//[^\n]*|/\*.*?\*/|(?<![\w])b(?:r(?<h1>\#*)".*?"\k<h1>|"(?:[^"\\]|\\.)*"|\x27(?:[^\x27\\]|\\.)\x27)|\x27(?:[^\x27\\\n]|\\[^\n]{1,10}?)\x27)|(?<join>\.join\(\s*)?(?<text>(?<![\w])r(?<h2>\#*)".*?"\k<h2>|"(?:[^"\\]|\\.)*")}gs) {
+  while (m{(?<keep>//[^\n]*|/\*.*?\*/|(?<![\w])b(?:r(?<h1>\#*)".*?"\k<h1>|"(?:[^"\\]|\\.)*"|\x27(?:[^\x27\\]|\\.)\x27)|\x27(?:[^\x27\\\n]|\\[^\n]{1,10}?)\x27)|(?<join>(?:\.join|\bstorage_dir|\bprefs_path_for)\(\s*)?(?<text>(?<![\w])r(?<h2>\#*)".*?"\k<h2>|"(?:[^"\\]|\\.)*")}gs) {
     last if $-[0] >= $end;
     next unless defined $+{text};
-    my ($s, $at) = ($+{text}, $-[0]);
-    next if $s =~ /^.discord.$/ || $s !~ /$ENV{P}/ || (defined $+{join} && $s =~ /^"\w+Koja"$/);
+    # (Read before the matches below, which replace %+.)
+    my ($s, $at, $join) = ($+{text}, $-[0], defined $+{join});
+    next if $s =~ /^.discord.$/ || $s !~ /$ENV{P}/ || ($join && $s =~ /^"\w+Koja(?: [^"]*)?"$/);
     my $from = rindex($_, "\n", $at) + 1;
     my $to = index($_, "\n", $at); $to = length if $to < 0;
     next if $s =~ /$ENV{A}/ || substr($_, $from, $to - $from) =~ /$ENV{A}/;
@@ -50,10 +56,22 @@ HITS=$(printf '%s\n' "$RS" | tr '\n' '\0' | P="$PATTERN" A="$ALLOW" xargs -0 per
 fi
 # Catalogs also hold unused entries (a removed Discord button's label), so only names and links count
 # there; a label the code still uses shows up in the Rust check above.
-NAMES="${OLDKOJA:+\\b(Photo|Vector|Film|Light|Pdf|Effect|Design|Word|Deck|Grid|CAD|Sound|Fig)Koja\\b|}ArtCraft|getartcraft|storytold|ai\\.storyteller|\\b(Photo|Vector|Film|Light|Pdf|Effect|Design|Word|Deck|Grid|CAD|Sound|Fig|Mail)Craft\\b|Craft App Suite|Craft Apps\\)|$UCS"
-OTHER=$(git ls-files packaging 'crates/*' 'apps/*' | grep -E '^packaging/(macos|windows)/|/i18n/|/locales?/' \
-  | grep -vE '\.(rs|png|tiff|icns|ico|ttf|otf|md)$|LICENSE|\.attribution$' \
-  | tr '\n' '\0' | xargs -0 grep -nIE "$NAMES" 2>/dev/null | grep -vE "$ALLOW" | grep -vE '^[^:]+:[0-9]+:\s*(#|//)')
+NAMES="ArtCraft|getartcraft|storytold|ai\\.storyteller|\\b(Photo|Vector|Film|Light|Pdf|Effect|Design|Word|Deck|Grid|CAD|Sound|Fig|Mail)Craft\\b|Craft App Suite|Craft Apps\\)|$UCS"
+FILES=$(git ls-files packaging 'crates/*' 'apps/*' | grep -E '^packaging/(macos|windows)/|/i18n/|/locales?/' \
+  | grep -vE '\.(rs|png|tiff|icns|ico|ttf|otf|md)$|LICENSE|\.attribution$')
+if [ -n "${KOJA_NAMES:-}" ]; then
+# Line by line in perl, for the lookarounds of OLDKOJA: folder and file names (WordKoja.app,
+# Software\WordKoja\…) keep the one-word name, and so do the bundle's executable and icon file (the
+# line after their Info.plist key) and the Windows install folder, as visible_rename.pl keeps them.
+OTHER=$(printf '%s\n' "$FILES" | grep . | tr '\n' '\0' | P="$OLDKOJA$NAMES" A="$ALLOW" xargs -0 perl -ne '
+  my $file = $prev =~ /<key>CFBundle(?:Executable|IconFile)<\/key>\s*$/; $prev = $_;
+  next if -B $ARGV || /^\s*(#|\/\/)/ || !/$ENV{P}/ || /$ENV{A}/;
+  next if $file || /Id="INSTALLFOLDER"|<key>CFBundle(?:Executable|IconFile)<\/key>\s*<string>/;
+  print "$ARGV:$.: $_";
+} continue { if (eof) { close ARGV; $prev = "" }')
+else
+OTHER=$(printf '%s\n' "$FILES" | grep . | tr '\n' '\0' | xargs -0 grep -nIE "$NAMES" 2>/dev/null | grep -vE "$ALLOW" | grep -vE '^[^:]+:[0-9]+:\s*(#|//)')
+fi
 [ -z "$HITS$OTHER" ] || { bad "visible ArtCraft/Craft/Discord text:"; printf '%s\n' "$HITS" "$OTHER" | grep . | cut -c1-200 | head -40 | sed 's/^/      /'; }
 
 # Windows: the installer and the exe name Kojalytics as publisher, not ArtCraft's company.

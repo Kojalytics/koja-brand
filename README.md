@@ -8,6 +8,7 @@ from UCS Labs' MailCraft) branded:
 | `rebrand.sh <id> <KojaName>` | Applies the Kojalytics branding to a Craft app (customer-visible text, logos, license check, NOTICE, DMG background) |
 | `apps.sh` | Where each app comes from (`storytold/<id>`, or `UCSLabs/mailcraft`) and its original name |
 | `patches/<id>.sh` | What one app needs beyond the general rules (Koja Mail: UCS Labs marks out, no self-update or reports, Help on kojalytics.com) |
+| `patches/<id>.keep` | Texts that name a file or folder and keep the app's one-word name when it gets its kojalytics.com name (Koja Motion's "EffectKoja Auto-Save" folder beside each project) |
 | `brand-guard.sh <repo> <id>` | Fails when anything a customer sees still shows ArtCraft, a Craft name, Discord, ArtCraft's links or developer ID, or when the license check is missing |
 | `sync-upstream.sh <id> <KojaName>` | Merges the original's newest release, rebrands, runs the guard and the tests |
 | `koja-sync.yml` | Monthly GitHub workflow in each app repo: sync, build, sign and notarize; publishes the Mac build at once as a pre-release (free) and tests the Windows build unsigned |
