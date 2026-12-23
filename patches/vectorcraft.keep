@@ -6,3 +6,5 @@
 ("VectorKoja Defaults", "Koja Vector Defaults")
 eq_ignore_ascii_case("VectorKoja Default")
 ("VectorKoja Generic CMYK (SWOP-like)", GENERIC_CMYK)
+# The Templates folder in the customer's documents, as the test checks it.
+"VectorKoja Templates"

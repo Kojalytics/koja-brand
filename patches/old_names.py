@@ -46,6 +46,11 @@ RULES = {
          '        GENERIC_CMYK | "DesignKoja Generic CMYK (SWOP-like)" => Ok(CmykSpace::Generic(generic())),'),
     ],
     "filmcraft": [
+        # The creator field of DPX images. The rename passes byte strings over; this one also has to
+        # fill its range exactly, or exporting a DPX sequence stops with an internal error.
+        ("crates/export/src/raster.rs",
+         'hd[160..169].copy_from_slice(b"FilmKoja");',
+         'hd[160..170].copy_from_slice(b"Koja Video");'),
         ("crates/engine/src/shortcuts.rs",
          "            Ok(f) => {\n                self.preset = f.name.clone();",
          "            Ok(mut f) => {\n"
@@ -66,6 +71,10 @@ RULES = {
          "fn title_safe_default() -> (f64, f64) {"),
     ],
     "lightcraft": [
+        # The writing app in exported videos (byte strings, which the rename passes over).
+        ("crates/codecs/src/video.rs", 'b"LightKoja video\\0"', 'b"Koja RAW video\\0"'),
+        ("crates/codecs/src/video.rs", 'el(0x4D80, b"LightKoja")', 'el(0x4D80, b"Koja RAW")'),
+        ("crates/codecs/src/video.rs", 'el(0x5741, b"LightKoja")', 'el(0x5741, b"Koja RAW")'),
         # `open -a` finds an app by its file name.
         ("apps/lightcraft/src/editors.rs",
          "found.map_or_else(|| PHOTOCRAFT.to_string(), ",
@@ -83,6 +92,10 @@ RULES = {
          "        })"),
     ],
     "vectorcraft": [
+        # The Software field of exported TIFF images (a byte string, which the rename passes over).
+        ("crates/render/src/encode/tiff.rs",
+         '(305, Values::Ascii(b"VectorKoja\\0".to_vec())),',
+         '(305, Values::Ascii(b"Koja Vector\\0".to_vec())),'),
         ("crates/ui-egui/src/shortcut_editor.rs",
          '&[("Illustrator Defaults", "Classic Defaults")];',
          '&[("Illustrator Defaults", "Classic Defaults"), ("VectorKoja Defaults", "Koja Vector Defaults")];'),
