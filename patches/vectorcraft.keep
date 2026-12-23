@@ -1,0 +1,8 @@
+# Texts that keep Koja Vector's one-word name (visible_rename.pl, brand-guard.sh): names of files and
+# folders, and names stored in customers' files and settings, which patches/old_names.py reads.
+# The settings folder (…/Application Support/VectorKoja, %APPDATA%\VectorKoja).
+("VectorKoja", "vectorcraft") }
+# Shortcut set, PDF preset and CMYK profile, as earlier settings and documents name them.
+("VectorKoja Defaults", "Koja Vector Defaults")
+eq_ignore_ascii_case("VectorKoja Default")
+("VectorKoja Generic CMYK (SWOP-like)", GENERIC_CMYK)

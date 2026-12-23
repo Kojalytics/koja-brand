@@ -1,0 +1,9 @@
+# Texts that keep Koja CAD's one-word name (visible_rename.pl, brand-guard.sh): names of files and
+# folders, and names stored in customers' files and settings, which patches/old_names.py reads.
+# `open -a` finds the app by its file name.
+["-a", "CADKoja", 
+# The built-in font and the plot devices, as earlier drawings name them.
+EARLIER_BUILTIN_FONT: &str = "CADKoja Stroke"
+"Koja CAD", "CADKoja", 1
+# The test's font, by the name it is registered under.
+"CADCraft Static Test"

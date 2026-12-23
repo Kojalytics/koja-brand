@@ -208,6 +208,13 @@ if [ -f "$PKG" ] && ! grep -q NOTARY_PROFILE "$PKG"; then
   bash -n "$PKG" && echo "package.sh: notarization via NOTARY_PROFILE ($(grep -c 'notarytool wait' "$PKG") wait loop)"
 fi
 
+# Named as on kojalytics.com: Finder shows that name, and names stored before stay readable.
+if [ -n "${KOJA_NAMES:-}" ]; then
+  step "kojalytics.com name in Finder, earlier names in files and settings"
+  [ -f "$PKG" ] && python3 "$BRAND/finder_name.py" "$PKG"
+  python3 "$BRAND/patches/old_names.py" "$ID"
+fi
+
 step "app-specific fixes"
 # brand/patches/<id>.sh: fixes one app needs that the general rules don't cover (run in the repo).
 if [ -f "$BRAND/patches/$ID.sh" ]; then bash "$BRAND/patches/$ID.sh" && echo "patches/$ID.sh applied"; else echo "none"; fi

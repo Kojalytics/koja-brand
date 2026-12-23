@@ -1,0 +1,6 @@
+# Texts that keep Koja RAW's one-word name (visible_rename.pl, brand-guard.sh): names of files and
+# folders, and names stored in customers' files and settings, which patches/old_names.py reads.
+# The Software tag of earlier DNG files, whose colour pattern is read differently.
+== Some("LightKoja")
+# `open -a` finds Koja Photo by its file name.
+|| "PhotoKoja".to_string()
