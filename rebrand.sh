@@ -219,6 +219,10 @@ step "app-specific fixes"
 # brand/patches/<id>.sh: fixes one app needs that the general rules don't cover (run in the repo).
 if [ -f "$BRAND/patches/$ID.sh" ]; then bash "$BRAND/patches/$ID.sh" && echo "patches/$ID.sh applied"; else echo "none"; fi
 
+step "Cargo.lock"
+# The builds run with --locked: a library added above (objc2-foundation) must be in Cargo.lock too.
+cargo update --workspace --quiet && echo "matches the Cargo.toml files"
+
 step "report: check these by hand"
 echo "-- bundled assets whose license is not MIT/Apache/OFL/CC0/public domain (check before selling):"
 for f in ATTRIBUTION.md NOTICE assets/*/LICENSE* assets/LICENSE*; do
