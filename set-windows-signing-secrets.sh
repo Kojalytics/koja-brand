@@ -3,10 +3,14 @@
 # the "Kojalytics release (Windows)" workflow. Run it yourself in the terminal: it asks for the
 # values without showing them and passes each to `gh secret set` on stdin (never on the command line).
 #
-#   bash brand/set-windows-signing-secrets.sh
+#   bash brand/set-windows-signing-secrets.sh              all repos
+#   bash brand/set-windows-signing-secrets.sh mailcraft    only the ones named
 set -euo pipefail
 
 REPOS=(craft-launcher wordcraft gridcraft deckcraft pdfcraft photocraft vectorcraft filmcraft lightcraft effectcraft designcraft cadcraft soundcraft figcraft mailcraft)
+
+[ $# -eq 0 ] || REPOS=("$@")
+echo "Speichert den Signaturzugang für: ${REPOS[*]}"
 
 gh auth status >/dev/null 2>&1 || { echo "Bitte zuerst bei GitHub anmelden: gh auth login" >&2; exit 1; }
 
