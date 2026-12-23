@@ -1,0 +1,6 @@
+# Texts that keep their name when Koja Present gets its kojalytics.com name (visible_rename.pl, brand-guard.sh).
+# The test fonts' family names, as their files (crates/*/tests/fixtures/*.ttf) have them.
+DeckCraft Legacy
+DeckCraft Colr Squares
+# The default theme, as earlier presentations name it.
+"DeckKoja" => "Koja Present"

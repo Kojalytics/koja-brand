@@ -23,7 +23,25 @@ my %KOJA = (
 my %ORIGINAL = map { (substr($KOJA{$_}, 5) => "${_}Craft") } keys %KOJA;
 my $APPS = join '|', sort keys %KOJA;
 
-# rb(text, is the argument of .join(…)): the rename of one text.
+# KOJA_KEEP (rebrand.sh: brand/patches/<id>.keep): texts, as the source writes them, that name a file
+# or folder the rules below can't tell from a name ("EffectKoja Auto-Save" beside every project).
+# They keep the one-word name, also where an update brings them back as "EffectCraft …".
+our (@KEEP, @held);
+BEGIN {
+    if ($ENV{KOJA_NAMES} && $ENV{KOJA_KEEP} && open my $fh, '<', $ENV{KOJA_KEEP}) {
+        local $/ = "\n";
+        while (my $l = <$fh>) {
+            chomp $l;
+            next if $l =~ /^\s*(?:#|$)/;
+            (my $re = quotemeta $l) =~ s/(\w+)Koja/$1(?:Craft|Koja)/g;
+            push @KEEP, [qr/$re/, $l];
+        }
+    }
+}
+sub hold { my $s = shift; for my $k (@KEEP) { $s =~ s/$k->[0]/push @held, $k->[1]; "\x02$#held\x02"/ge } $s }
+sub release { my $s = shift; $s =~ s/\x02(\d+)\x02/$held[$1]/g; $s }
+
+# rb(text, is the argument of .join(…), storage_dir(…) or prefs_path_for(…)): the rename of one text.
 sub rb {
     my ($s, $join) = @_;
     $s =~ s/ai\.storyteller\./com.kojalytics./g;
@@ -39,16 +57,21 @@ sub rb {
         # in them and other apps stop finding them: settings, recovery files and dictionaries
         # (…/WordKoja, .join("WordKoja")), Program Files\WordKoja, WordKoja.app and its executable,
         # ProgIDs (PdfKoja.Document, no space allowed).
-        return "\"$1Koja\"" if $join && $s =~ /^"($APPS)(?:Craft|Koja)"$/;
+        # (A folder or file named after the app, "VectorKoja Templates" in Documents, too.)
+        return "\"$1Koja$2\"" if $join && $s =~ /^"($APPS)(?:Craft|Koja)((?: [^"]*)?)"$/;
+        # The name Windows has the app registered under (RegisteredApplications, and the Settings
+        # link to its Default apps page) is an id like a ProgID: Windows shows ApplicationName.
+        $s =~ s{(registeredAppMachine=|Key="Software\\RegisteredApplications" Name=")($APPS)(?:Craft|Koja)\b}{$1\x01$2\x01}g;
         $s =~ s{(?<=[/\\])($APPS)(?:Craft|Koja)\b}{\x01$1\x01}g;
-        $s =~ s{\b($APPS)(?:Craft|Koja)(?=[/\\]|\.(?:app|exe|icns|AppDir)\b|\.[A-Z])}{\x01$1\x01}g;
+        # (\b0 after the name ends bold in RTF, the installer's license text: no folder.)
+        $s =~ s{\b($APPS)(?:Craft|Koja)(?=/|\\(?!b0\b)|\.(?:app|exe|icns|AppDir)\b|\.[A-Z])}{\x01$1\x01}g;
         # The names as on kojalytics.com: WordCraft (and WordKoja, its earlier Koja name) is Koja Write.
         # A word ending straight after the name (Hungarian WordCraftban) gets a hyphen: Koja Write-ban.
         $s =~ s/\b($APPS)(?:Craft|Koja)(?=[a-zäöüõ])/$KOJA{$1}-/g;
         $s =~ s/\b($APPS)(?:Craft|Koja)\b/$KOJA{$1}/g;
         $s =~ s/\x01(\w+)\x01/$1Koja/g;
         # The license requires naming the original: "Based on WordCraft by the ArtCraft team".
-        $s =~ s/Based on Koja (\w+) by the (?:Kojalytics|ArtCraft) team/exists $ORIGINAL{$1} ? "Based on $ORIGINAL{$1} by the ArtCraft team" : $&/ge;
+        $s =~ s/(Based on|Original) Koja (\w+) by the (?:Kojalytics|ArtCraft) team/exists $ORIGINAL{$2} ? "$1 $ORIGINAL{$2} by the ArtCraft team" : $&/ge;
         $s =~ s/Basiert auf Koja (\w+) vom (?:Kojalytics|ArtCraft)-Team/exists $ORIGINAL{$1} ? "Basiert auf $ORIGINAL{$1} vom ArtCraft-Team" : $&/ge;
     } else {
         $s =~ s/\b($APPS)Craft(?=\b|[a-zäöüõ])/$1Koja/g;
@@ -82,14 +105,18 @@ our $file_key;   # whether the line before was an Info.plist key that names a fi
 if ($ENV{KOJA_CODE} && $NAMES) {
     # Only text in string literals changes. Comments, byte strings (b"…": file formats and
     # protocols) and char literals ('"', which must not open a string) are passed over whole.
+    # In tests (KOJA_TESTS) byte strings follow too: there they check what the code writes.
+    my $bytes = $ENV{KOJA_TESTS} ? '(?!)' : '';
+    $_ = hold($_);
     s{
         (?<keep>
             //[^\n]* | /\*.*?\*/
-          | (?<![\w])b(?: r(?<h1>\#*)".*?"\k<h1> | "(?:[^"\\]|\\.)*" | '(?:[^'\\]|\\.)' )
+          | (?<![\w])b$bytes(?: r(?<h1>\#*)".*?"\k<h1> | "(?:[^"\\]|\\.)*" | '(?:[^'\\]|\\.)' )
           | '(?:[^'\\\n]|\\[^\n]{1,10}?)'
         )
-      | (?<join> \.join\(\s* )? (?<text> (?<![\w])r(?<h2>\#*)".*?"\k<h2> | "(?:[^"\\]|\\.)*" )
+      | (?<join> (?:\.join|\bstorage_dir|\bprefs_path_for)\(\s* )? (?<text> (?<![\w])b?r(?<h2>\#*)".*?"\k<h2> | "(?:[^"\\]|\\.)*" )
     }{ defined $+{text} ? ($+{join} // '') . rb($+{text}, defined $+{join}) : $+{keep} }gsex;
+    $_ = release($_);
     s/^(.*)$/copyright($1)/gme;
 } elsif ($ENV{KOJA_CODE}) {
     s/("(?:[^"\\]|\\.)*")/rb($1)/ge;
@@ -100,5 +127,5 @@ if ($ENV{KOJA_CODE} && $NAMES) {
     $_ = copyright($_);
 } else {
     $file_key = $NAMES && /<key>CFBundle(?:Executable|IconFile)<\/key>\s*$/;
-    $_ = copyright(rb($_));
+    $_ = release(copyright(rb(hold($_))));
 }

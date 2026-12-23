@@ -12,6 +12,8 @@
 #   storytold → Kojalytics, getartcraft.com → kojalytics.com, ai.storyteller.* → com.kojalytics.*
 # - keeps what the license requires: ArtCraft copyright lines, and NOTICE names the original
 # - adds the Kojalytics license check (brand/koja_license.rs) and gates the app window with it
+# - with a kojalytics.com name: the Mac app menu (About, Hide, Quit) shows it too, while the program
+#   file, bundle and data folders keep the one-word name (WordKoja)
 # - new DMG background with the Koja name, Keychain-profile notarization in package.sh
 #
 # It does not commit. It ends with a report of what still needs a human look (Discord/social links,
@@ -30,6 +32,8 @@ step() { printf '\n==> %s\n' "$*"; }
 # An app named as on kojalytics.com ("Koja Write", not "WordKoja") gets the website's names everywhere
 # (visible_rename.pl, brand-guard.sh).
 case "$NEW" in "Koja "*) export KOJA_NAMES=1 ;; esac
+# Texts that name a file or folder and keep the one-word name ("EffectKoja Auto-Save"): see visible_rename.pl.
+[ -f "$BRAND/patches/$ID.keep" ] && export KOJA_KEEP="$BRAND/patches/$ID.keep"
 
 step "license of $UPSTREAM"
 LICENSE="$(gh api "repos/$UPSTREAM" --jq '.license.spdx_id // "NONE"')"
@@ -52,7 +56,9 @@ cd "$REPO"
 [ -f "apps/$ID/src/main.rs" ] || { echo "error: apps/$ID/src/main.rs not found; this app is laid out differently" >&2; exit 1; }
 
 step "remove the ArtCraft marks"
-if git ls-files docs/brand | grep -q .; then git rm -q -r docs/brand && echo "docs/brand removed"; fi
+# Kojalytics' own logo files there (an app rebranded before) stay: the code embeds them.
+MARKS=$(git ls-files docs/brand | grep -v '^docs/brand/kojalytics-' || true)
+if [ -n "$MARKS" ]; then printf '%s\n' "$MARKS" | tr '\n' '\0' | xargs -0 git rm -q -- && echo "ArtCraft marks removed from docs/brand"; fi
 # Code that embeds the marks (include_bytes!/include_image! of docs/brand/artcraft-*.svg) gets
 # Kojalytics' own logo files instead.
 if grep -rqI -e "docs/brand/artcraft-" -e "bytes://artcraft-" crates apps 2>/dev/null; then
@@ -80,6 +86,13 @@ VISIBLE=$( { grep -rlI "${MATCH[@]}" packaging 2>/dev/null || true; grep -rlI "$
 CODE=$(grep -rlI "${MATCH[@]}" crates apps --include='*.rs' 2>/dev/null | grep -v -e '/tests/' -e 'tests\.rs$' -e '_tests\.rs$' || true)
 [ -n "$CODE" ] && printf '%s\n' "$CODE" | tr '\n' '\0' | KOJA_CODE=1 xargs -0 perl -pi "$BRAND/visible_rename.pl"
 echo "$(printf '%s\n' "$VISIBLE" | grep -c .) installer/translation files, $(printf '%s\n' "$CODE" | grep -c .) code files (string literals only)"
+# Named as on kojalytics.com: tests that check the earlier Koja names (WordKoja) follow the code's
+# rename; the same rules keep folder and file names in both. (Koja Mail's patch renames its tests.)
+if [ -n "${KOJA_NAMES:-}" ]; then
+  TESTS=$(grep -rlIE '(Photo|Vector|Film|Light|Pdf|Effect|Design|Word|Deck|Grid|CAD|Sound|Fig)Koja' crates apps --include='*.rs' 2>/dev/null | grep -e '/tests/' -e 'tests\.rs$' || true)
+  [ -n "$TESTS" ] && printf '%s\n' "$TESTS" | tr '\n' '\0' | KOJA_CODE=1 KOJA_TESTS=1 xargs -0 perl -pi "$BRAND/visible_rename.pl"
+  echo "$(printf '%s\n' "$TESTS" | grep -c .) test files follow"
+fi
 # Koja apps have no Discord: strip ArtCraft's Discord buttons, menu entries and links from the code.
 DC=$(grep -rliI discord crates apps --include='*.rs' 2>/dev/null | grep -vE '/tests?(/|\.rs$)|tests_|_tests?\.rs$|/i18n|icons\.rs$' || true)
 [ -n "$DC" ] && printf '%s\n' "$DC" | tr '\n' '\0' | xargs -0 perl -0777 -pi "$BRAND/strip_discord.pl"
@@ -110,17 +123,44 @@ done
 
 step "license check"
 MAIN="apps/$ID/src/main.rs"
-cp "$BRAND/koja_license.rs" "apps/$ID/src/license.rs"
-grep -q '^mod license;' "$MAIN" || perl -0pi -e 's/^use /mod license;\n\nuse /m' "$MAIN"
-grep -q 'license::gate(ui)' "$MAIN" || perl -0pi -e 's#(fn ui\(&mut self, ui: &mut egui::Ui, _?frame: &mut eframe::Frame\) \{\n)(\s*)self\.0\.ui\(ui\);#$1$2// Without an activated Kojalytics license the window shows the lock screen instead.\n$2if license::gate(ui) {\n$2    self.0.ui(ui);\n$2}#' "$MAIN"
-# An update can move or rewrite the window code: gate_window.sh finds `fn ui` wherever it is now.
-if ! git grep -q 'license::gate(' -- "apps/$ID/src" crates/ui-egui/src 2>/dev/null; then bash "$BRAND/gate_window.sh" "$ID"; fi
+# Apps whose window lives in the UI library have the module there (gate_window.sh): keep it current,
+# and add no second one to main.rs.
+if [ -f crates/ui-egui/src/license.rs ] && grep -q 'kojalytics-device:' crates/ui-egui/src/license.rs; then
+  cp "$BRAND/koja_license.rs" crates/ui-egui/src/license.rs
+else
+  cp "$BRAND/koja_license.rs" "apps/$ID/src/license.rs"
+  grep -q '^mod license;' "$MAIN" || perl -0pi -e 's/^use /mod license;\n\nuse /m' "$MAIN"
+  grep -q 'license::gate(ui)' "$MAIN" || perl -0pi -e 's#(fn ui\(&mut self, ui: &mut egui::Ui, _?frame: &mut eframe::Frame\) \{\n)(\s*)self\.0\.ui\(ui\);#$1$2// Without an activated Kojalytics license the window shows the lock screen instead.\n$2if license::gate(ui) {\n$2    self.0.ui(ui);\n$2}#' "$MAIN"
+  # An update can move or rewrite the window code: gate_window.sh finds `fn ui` wherever it is now.
+  if ! git grep -q 'license::gate(' -- "apps/$ID/src" crates/ui-egui/src 2>/dev/null; then bash "$BRAND/gate_window.sh" "$ID"; fi
+  TOML="apps/$ID/Cargo.toml"
+  grep -q '^ed25519-dalek' "$TOML" || perl -0pi -e 's{^\[dependencies\]\n}{[dependencies]\nbase64 = "0.22"\ned25519-dalek = { version = "2", default-features = false, features = ["std"] }\nsha2 = "0.11"\n}m' "$TOML"
+fi
 GATED=$(git grep -l 'license::gate(' -- "apps/$ID/src" crates/ui-egui/src 2>/dev/null | wc -l | tr -d ' ')
-TOML="apps/$ID/Cargo.toml"
-grep -q '^ed25519-dalek' "$TOML" || perl -0pi -e 's{^\[dependencies\]\n}{[dependencies]\nbase64 = "0.22"\ned25519-dalek = { version = "2", default-features = false, features = ["std"] }\nsha2 = "0.11"\n}m' "$TOML"
-# Apps whose window lives in the UI library keep the module there (gate_window.sh): keep it current.
-[ -f crates/ui-egui/src/license.rs ] && grep -q 'kojalytics-device:' crates/ui-egui/src/license.rs && cp "$BRAND/koja_license.rs" crates/ui-egui/src/license.rs
 echo "license.rs added, window gated: $GATED"
+
+if [ -n "${KOJA_NAMES:-}" ]; then
+  step "macOS app menu name"
+  # AppKit names About, Hide and Quit after the process, that is the program file, which keeps its
+  # one-word name (WordKoja): the app gives its process the display name before the window opens.
+  grep -q 'setProcessName' "$MAIN" || NEWAPP="$NEW" perl -0pi -e 's|^(fn main\(\)[^\n]*\{\n)|$1    // macOS names the app menu (About, Hide, Quit) after the process; the program file keeps its one-word name.\n    #[cfg(target_os = "macos")]\n    objc2_foundation::NSProcessInfo::processInfo()\n        .setProcessName(&objc2_foundation::NSString::from_str("$ENV{NEWAPP}"));\n|m or die "error: no fn main() in $ARGV\n"' "$MAIN"
+  perl -0pi -e '
+    my $add = qq(objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSProcessInfo", "NSString"] }\n);
+    if (/^\[target\.\x27cfg\(target_os = "macos"\)\x27\.dependencies\]\n((?:(?!\[).*\n)*)/m) {
+      my ($at, $len, $body) = ($-[1], $+[1] - $-[1], $1);
+      if ($body =~ /^objc2-foundation\s*=/m) {
+        for my $f (qw(NSString NSProcessInfo)) {
+          next if $body =~ /^objc2-foundation\s*=.*"\Q$f\E"/m;
+          $body =~ s/^(objc2-foundation\s*=.*?features = \[)/$1"$f", /m
+            or $body =~ s/^(objc2-foundation\s*=\s*\{.*?)\s*\}[ \t]*$/$1, features = ["$f"] }/m
+            or die "error: cannot add $f to objc2-foundation in $ARGV\n";
+        }
+      } else { $body = $add . $body }
+      substr($_, $at, $len) = $body;
+    } else { $_ .= "\n[target.\x27cfg(target_os = \"macos\")\x27.dependencies]\n$add" }
+  ' "apps/$ID/Cargo.toml"
+  echo "process name: $(grep -c 'setProcessName' "$MAIN")"
+fi
 
 step "Windows installer: Kojalytics as publisher, own installer ids"
 python3 "$BRAND/windows_brand.py" .
@@ -134,8 +174,10 @@ if head -1 NOTICE | grep -q "^$OLD\$"; then
   ' NOTICE
   head -4 NOTICE
 elif [ -n "${KOJA_NAMES:-}" ] && head -1 NOTICE | grep -qE 'Koja'; then
-  # Already Kojalytics': the app's name follows (WordKoja → Koja Write); the copyright lines keep theirs.
-  perl -pi "$BRAND/visible_rename.pl" NOTICE && head -1 NOTICE
+  # Already Kojalytics': only the app's own name follows (WordKoja → Koja Write). What NOTICE says
+  # about ArtCraft (what was removed, which of its repositories a part is pinned to) and the
+  # copyright lines stay as they are.
+  OLDKOJA="${OLD%Craft}Koja" NEWAPP="$NEW" perl -pi -e 's/\b\Q$ENV{OLDKOJA}\E\b(?![\/\\]|\.(?:app|exe)\b)/$ENV{NEWAPP}/g' NOTICE && head -1 NOTICE
 else
   echo "NOTICE starts differently: edit it by hand (keep the ArtCraft copyright, add Kojalytics' changes)"
 fi
@@ -166,9 +208,20 @@ if [ -f "$PKG" ] && ! grep -q NOTARY_PROFILE "$PKG"; then
   bash -n "$PKG" && echo "package.sh: notarization via NOTARY_PROFILE ($(grep -c 'notarytool wait' "$PKG") wait loop)"
 fi
 
+# Named as on kojalytics.com: Finder shows that name, and names stored before stay readable.
+if [ -n "${KOJA_NAMES:-}" ]; then
+  step "kojalytics.com name in Finder, earlier names in files and settings"
+  [ -f "$PKG" ] && python3 "$BRAND/finder_name.py" "$PKG"
+  python3 "$BRAND/patches/old_names.py" "$ID"
+fi
+
 step "app-specific fixes"
 # brand/patches/<id>.sh: fixes one app needs that the general rules don't cover (run in the repo).
 if [ -f "$BRAND/patches/$ID.sh" ]; then bash "$BRAND/patches/$ID.sh" && echo "patches/$ID.sh applied"; else echo "none"; fi
+
+step "Cargo.lock"
+# The builds run with --locked: a library added above (objc2-foundation) must be in Cargo.lock too.
+cargo update --workspace --quiet && echo "matches the Cargo.toml files"
 
 step "report: check these by hand"
 echo "-- bundled assets whose license is not MIT/Apache/OFL/CC0/public domain (check before selling):"

@@ -1,0 +1,4 @@
+# Texts that keep Koja Photo's one-word name (visible_rename.pl, brand-guard.sh): names of files and
+# folders, and names stored in customers' files and settings, which patches/old_names.py reads.
+# Colour profile names, as earlier settings hold them.
+replace("Koja Photo", "PhotoKoja")
