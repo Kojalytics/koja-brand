@@ -108,7 +108,24 @@ RULES = {
     ],
 }
 
+# Binary files that name the app where customers read it: (file, name in it, new name of the same length).
+BINARY = {
+    "photocraft": [
+        # The profile name in CMYK files ("Koja Photo Coated CMYK …"), as crates/cms/src/synth.rs writes it.
+        ("crates/cms/profiles/photocraft-coated-cmyk.icc", "PhotoCraft Coated CMYK", "Koja Photo Coated CMYK"),
+    ],
+}
+
 app = sys.argv[1]
+for name, before, after in BINARY.get(app, []):
+    path, old, new = Path(name), before.encode("utf-16-be"), after.encode("utf-16-be")
+    data = path.read_bytes()
+    if new in data:
+        continue
+    if old not in data or len(old) != len(new):
+        sys.exit(f"error: patches/old_names.py: {app}: {name} does not name {before!r}")
+    path.write_bytes(data.replace(old, new))
+    print(f"{name}: {after}")
 done = 0
 for name, before, after in RULES.get(app, []):
     path = Path(name)
