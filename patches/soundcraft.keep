@@ -1,0 +1,3 @@
+# Texts that keep Koja Audio's one-word name (visible_rename.pl, brand-guard.sh).
+# A test of the plug-in host that cuts a text to three letters and expects "Sou"; never shown.
+write_c16("SoundKoja", &mut b)
