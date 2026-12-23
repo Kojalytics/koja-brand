@@ -71,7 +71,7 @@ sub rb {
         $s =~ s/\b($APPS)(?:Craft|Koja)\b/$KOJA{$1}/g;
         $s =~ s/\x01(\w+)\x01/$1Koja/g;
         # The license requires naming the original: "Based on WordCraft by the ArtCraft team".
-        $s =~ s/Based on Koja (\w+) by the (?:Kojalytics|ArtCraft) team/exists $ORIGINAL{$1} ? "Based on $ORIGINAL{$1} by the ArtCraft team" : $&/ge;
+        $s =~ s/(Based on|Original) Koja (\w+) by the (?:Kojalytics|ArtCraft) team/exists $ORIGINAL{$2} ? "$1 $ORIGINAL{$2} by the ArtCraft team" : $&/ge;
         $s =~ s/Basiert auf Koja (\w+) vom (?:Kojalytics|ArtCraft)-Team/exists $ORIGINAL{$1} ? "Basiert auf $ORIGINAL{$1} vom ArtCraft-Team" : $&/ge;
     } else {
         $s =~ s/\b($APPS)Craft(?=\b|[a-zäöüõ])/$1Koja/g;
