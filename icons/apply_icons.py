@@ -74,7 +74,9 @@ def apply_app(repo: Path, app_id: str) -> int:
         if f.suffix == ".svg":
             shutil.copyfile(flat, f)
         elif f.suffix == ".png":
-            write_png(mac if "macos" in low else flat, f)
+            # FigCraft has no .icns: its figcraft-<size>.png are the macOS tiles (with Apple margin).
+            mac_tile = "macos" in low or (app_id == "figcraft" and f.parent == root)
+            write_png(mac if mac_tile else flat, f)
         elif f.suffix == ".icns":
             write_icns(mac, f)
         elif f.suffix == ".ico":
